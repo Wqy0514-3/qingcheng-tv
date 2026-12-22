@@ -32,6 +32,14 @@
 - 签名：APK Signature Scheme **V1 + V2** 校验通过；使用本机 debug keystore 本地签名（证书 `C=US, O=Android, CN=Android Debug`，SHA-256 指纹 `6ad55ff4a5f35fd6cafe9dd217bf1afc75c16c3a03263bd2010e055af9c2b073`，与 v1.1.4 / v1.1.3 / v1.1.2 / v1.1.1 / v1.1.0 / v1.0.0 相同）。**没有使用任何云端签名 / 远程验签服务**。
 - 系统要求：Android 6.0（API 23）及以上；推荐 Android 8.0+ 的电视 / 电视盒子；`minSdk 23`、`targetSdk 34`。纯 Java 代码、**不含任何 .so 原生库**，armv7 / arm64 / x86 全架构通用。
 
+**发布与下载（v1.1.5）**
+
+- GitHub 仓库：https://github.com/Wqy0514-3/qingcheng-tv
+- GitHub Release：https://github.com/Wqy0514-3/qingcheng-tv/releases/tag/v1.1.5
+- 官网下载页（电视 TV 版浏览器）：https://www.qy69.cn/qingcheng-tv/
+- 官网 APK：https://www.qy69.cn/downloads/qingcheng-tv-v1.1.5.apk
+- 官网说明：https://www.qy69.cn/qingcheng-tv/README.md
+
 **安装方法（任选其一）**
 
 1. U 盘拷入 APK → 电视文件管理器里点击安装（需允许「安装未知来源应用」）。
@@ -65,7 +73,7 @@
 | 19 | 在青橙TV 电视端加上公司信息（v1.1.5） | ✔ 首页底部显示「蒙阴乾羽网络科技有限公司 · 官网 qy69.cn · 邮箱 qy@qycn.cc」，官网 `qy69.cn` 可聚焦/点击并在青橙TV 内打开；首页最近访问改为 2 条确保公司信息在 1080p 首屏可见；扫码弹窗与手机遥控页页脚同样显示公司信息 |
 | 20 | 删除手机端遥控器功能键旁的小字说明；最底部加使用说明书（v1.1.5） | ✔ `remote.html` 删除方向键/输入/浏览设置三处 `.hint` 小字及滑动板长文案；页脚最底部新增可折叠 `<details id="manual">` 使用说明书（连接、方向键/功能键、滑动屏幕、搜索源与输入、虚拟鼠标、播放控制、常见问题七节） |
 | 21 | 修复电视端经常闪退（v1.1.5） | ✔ WebView 渲染进程崩溃时 `recoverFromRendererCrash` 原地销毁损坏实例并重建、自动重载当前页（60 秒内连续 ≥3 次回首页）；新增 `QCTVApp` 全局未捕获异常兜底：记录恢复标记并尝试自动拉起回首页（受系统后台启动限制时下次手动打开自动回首页并清理坏页）；`DialogCursor.dismissAllFor` + 各弹窗/页面操作 finishing/destroyed 守卫、`HistoryStore` 数据库异常捕获、`onTrimMemory/onLowMemory` 释放内存、`largeHeap=true`；模拟器实测杀死 WebView 渲染进程后应用不退出，1.5 秒内原地重建并 Toast「网页内核异常，已自动恢复」 |
-| 22 | 开源到 GitHub 与 Gitee，把安装包和说明放到 qy69.cn 并注明是电视 TV 版浏览器（v1.1.5） | ◐ 代码与文档已就绪；GitHub 仓库与官网下载页已发布，Gitee 发布进度见文末「发布记录」 |
+| 22 | 开源到 GitHub 与 Gitee，把安装包和说明放到 qy69.cn 并注明是电视 TV 版浏览器（v1.1.5） | ✔ GitHub 仓库、v1.1.5 Release、qy69.cn 下载页与 README 已上线（首页与青橙浏览器页均加 TV 版入口）；◐ Gitee 同步待完成：本机没有有效 Gitee 登录态或令牌，需提供 Gitee 凭据后推送 |
 
 ---
 
@@ -596,3 +604,15 @@ $env:JAVA_TOOL_OPTIONS="-Duser.language=en -Duser.country=US"
 - **v1.0.0（2026-12-21）**
   - 首个正式版本：四路搜索源 + B 站快捷入口；首页 / 顶栏 / 输入框（内置键盘）/ 菜单 / 历史 / 隐私说明；网页空间导航与视频播放全屏适配；局域网扫码遥控（纯内网）；离线语音输入与不可用提示；合规审计通过。
   - 本轮修复与优化：首页整页一屏显示；搜索源 chips 点击不丢焦点（不再重载首页）；首页方向键路径（搜索框 ↓ 搜索源 ↓ 快捷入口）；失败页不写入历史；隐私说明支持遥控器上下滚动，并把【局域网遥控】措辞改为与实际校验逻辑一致的「只接受本机回环地址或局域网私有地址的连接」；输入对话框高度适配 1080p；语音识别增加 4.5 秒看门狗与错误码提示；`tvnav.js` 升级到 v1.3（`data-nav-*` 方向键提示、全屏期间暂停 JS 弹窗）。
+---
+
+## 12. 发布记录
+
+- **2026-12-22 · v1.1.5 发布**
+  - GitHub 公开仓库已创建并推送 `main` 分支：https://github.com/Wqy0514-3/qingcheng-tv
+  - GitHub Release `v1.1.5` 与 APK 资产已上传：https://github.com/Wqy0514-3/qingcheng-tv/releases/tag/v1.1.5
+  - 官网下载页已上线（已注明为电视 TV 版浏览器）：https://www.qy69.cn/qingcheng-tv/
+  - 官网 APK：https://www.qy69.cn/downloads/qingcheng-tv-v1.1.5.apk（572,238 字节，SHA-256 `061d4894e7bbe24f24c38ced4ec20493de05fa1334aedc15abea45783c0f52c6`，与本地/Release 完全一致）
+  - 官网说明：https://www.qy69.cn/qingcheng-tv/README.md
+  - 官网首页新增「青橙TV · 电视 TV 版浏览器」入口卡片；青橙浏览器 Android 版页面新增「青橙TV 电视版」互链；修改前原文件已备份为 `*.bak-20261222`。
+  - **Gitee 同步待完成**：目标仓库 `https://gitee.com/qywangluokeji/qingcheng-tv` 尚未创建；当前环境没有有效的 Gitee 登录态或私人令牌，待补充 Gitee 凭据后推送同一份 `main` 分支并创建 `v1.1.5` 发布。
