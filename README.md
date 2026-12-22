@@ -647,6 +647,14 @@ $env:JAVA_TOOL_OPTIONS="-Duser.language=en -Duser.country=US"
 
 ## 12. 发布记录
 
+- **2026-12-22 · v1.1.6 发布**
+  - GitHub `main` 分支已推送提交 `290f8e9` 与标签 `v1.1.6`：https://github.com/Wqy0514-3/qingcheng-tv
+  - GitHub Release `v1.1.6` 与 APK 资产已上传：https://github.com/Wqy0514-3/qingcheng-tv/releases/tag/v1.1.6
+  - 官网下载页已更新为 v1.1.6（已注明为电视 TV 版浏览器）：https://www.qy69.cn/qingcheng-tv/
+  - 官网 APK：https://www.qy69.cn/downloads/qingcheng-tv-v1.1.6.apk（581,641 字节，SHA-256 `e9ab3b484e07eccbc0491d0ada5c46313cda9e9c0ec197f6c51ef8283201efd3`，与本地 / GitHub Release 完全一致）
+  - 官网说明：https://www.qy69.cn/qingcheng-tv/README.md；官网首页青橙TV 入口文案同步更新为「v1.1.6 · 视频自动连播 / 弹窗独立滚动 · 介绍与下载」；修改前原文件已备份为 `*.bak-20261222-v115`。
+  - Gitee 公开仓库已从 GitHub 强制同步 `main` 分支（`290f8e9`）与 `v1.1.6` 标签，仓库简介同步更新：https://gitee.com/qywangluokeji/qingcheng-tv
+  - Gitee 发行版 `v1.1.6` 已创建并上传 APK 附件 `qingcheng-tv-v1.1.6.apk`（581,641 字节，SHA-256 与 GitHub / 官网一致）：https://gitee.com/qywangluokeji/qingcheng-tv/releases/tag/v1.1.6
 - **2026-12-22 · v1.1.5 发布**
   - GitHub 公开仓库已创建并推送 `main` 分支：https://github.com/Wqy0514-3/qingcheng-tv
   - GitHub Release `v1.1.5` 与 APK 资产已上传：https://github.com/Wqy0514-3/qingcheng-tv/releases/tag/v1.1.5
