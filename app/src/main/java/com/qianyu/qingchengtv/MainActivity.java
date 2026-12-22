@@ -29,6 +29,8 @@ import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.HttpAuthHandler;
 import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.view.LayoutInflater;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
@@ -149,6 +151,18 @@ public class MainActivity extends Activity {
     // v1.1.8：虚拟鼠标 10 秒没有操作自动隐藏（屏幕右下角保留小提示条，任意按键/触摸/手机遥控立即恢复）
     private boolean cursorIdleHidden = false;
     private static final long CURSOR_IDLE_HIDE_MS = 10000L;
+    // 隐藏提示条只显示几秒就自动消失，不长期占着画面
+    private boolean cursorHintVisible = false;
+    private static final long CURSOR_HINT_SHOW_MS = 4000L;
+    private final Runnable cursorHintTimeout = new Runnable() {
+        @Override
+        public void run() {
+            if (destroyed) return;
+            cursorHintVisible = false;
+            updateCursorHint();
+            DialogCursor.setHintVisibleAll(false);
+        }
+    };
     private float cursorX = 0f, cursorY = 0f;    // 指针热点（箭头尖端）坐标，相对 WebView 左上角
     private float cursorHotX = 0f, cursorHotY = 0f;
     private int cursorSize = 0;
@@ -166,8 +180,12 @@ public class MainActivity extends Activity {
             boolean dialogVisible = DialogCursor.hasDialogs();
             if (!baseVisible && !dialogVisible) return;
             cursorIdleHidden = true;
+            cursorHintVisible = true;
+            ui.removeCallbacks(cursorHintTimeout);
+            ui.postDelayed(cursorHintTimeout, CURSOR_HINT_SHOW_MS);
             applyBaseCursorVisibility();
             DialogCursor.setIdleHiddenAll(true);
+            DialogCursor.setHintVisibleAll(true);
             notifyRemote();
         }
     };
@@ -875,9 +893,11 @@ public class MainActivity extends Activity {
             customViewCallback = callback;
             isFullscreen = true;
             cursorIdleHidden = false;
-            ui.removeCallbacks(cursorIdleTask);
+            cursorHintVisible = false;
+            ui.removeCallbacks(cursorHintTimeout);
             updateCursorHint();
             DialogCursor.setIdleHiddenAll(false);
+            DialogCursor.setHintVisibleAll(false);
             showHudTemporarily();
             notifyRemote();
         }
@@ -897,15 +917,89 @@ public class MainActivity extends Activity {
         }
 
         @Override
-        public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, JsPromptResult result) {
-            if (stale() || view != owner) {
+        public boolean onJsAlert(WebView view, String url, String message, final JsResult result) {
+            // v1.1.9：网页 alert 用青橙TV自己的弹窗显示，虚拟鼠标/手机触控板都能移动和点击
+            if (stale() || view != owner || isFinishing() || isDestroyed()) {
+                try { result.confirm(); } catch (Throwable ignored) {}
+                return true;
+            }
+            final boolean[] done = {false};
+            Dialogs.message(MainActivity.this, "网页提示", message == null ? "" : message, () -> {
+                if (!done[0]) {
+                    done[0] = true;
+                    try { result.confirm(); } catch (Throwable ignored) {}
+                }
+            });
+            return true;
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView view, String url, String message, final JsResult result) {
+            // v1.1.9：网页 confirm 改用带虚拟鼠标的自定义弹窗（默认 AlertDialog 在电视上无法用触控板控制）
+            if (stale() || view != owner || isFinishing() || isDestroyed()) {
                 try { result.cancel(); } catch (Throwable ignored) {}
                 return true;
             }
-            if (message == null || !message.startsWith("QCTV|")) {
-                return false; // 其他 prompt 交给 WebView 默认处理
+            View content = LayoutInflater.from(MainActivity.this).inflate(R.layout.dialog_js_confirm, null);
+            ((TextView) content.findViewById(R.id.jsTitle)).setText("网页确认");
+            ((TextView) content.findViewById(R.id.jsText)).setText(message == null ? "" : message);
+            final Dialog d = Dialogs.base(MainActivity.this, content, 560);
+            final boolean[] done = {false};
+            content.findViewById(R.id.btnJsOk).setOnClickListener(x -> {
+                if (!done[0]) {
+                    done[0] = true;
+                    try { result.confirm(); } catch (Throwable ignored) {}
+                }
+                d.dismiss();
+            });
+            content.findViewById(R.id.btnJsCancel).setOnClickListener(x -> {
+                if (!done[0]) {
+                    done[0] = true;
+                    try { result.cancel(); } catch (Throwable ignored) {}
+                }
+                d.dismiss();
+            });
+            d.setOnDismissListener(di -> {
+                if (!done[0]) {
+                    done[0] = true;
+                    try { result.cancel(); } catch (Throwable ignored) {}
+                }
+            });
+            Dialogs.showClamped(MainActivity.this, d, 560);
+            return true;
+        }
+
+        @Override
+        public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, final JsPromptResult result) {
+            if (stale() || view != owner || isFinishing() || isDestroyed()) {
+                try { result.cancel(); } catch (Throwable ignored) {}
+                return true;
             }
-            handleJsPrompt(message.substring(5), result);
+            if (message != null && message.startsWith("QCTV|")) {
+                handleJsPrompt(message.substring(5), result);
+                return true;
+            }
+            // v1.1.9：网页 prompt 改用青橙TV输入弹窗（支持虚拟鼠标、手机中文输入）
+            final boolean[] done = {false};
+            String hint = message == null || message.trim().isEmpty() ? "请输入内容" : message;
+            InputDialog dlg = InputDialog.show(MainActivity.this, InputDialog.MODE_WEB_INPUT,
+                    defaultValue == null ? "" : defaultValue, hint, prefs.engine().label, null,
+                    (text, submit) -> {
+                        if (done[0]) return;
+                        done[0] = true;
+                        try { result.confirm(text); } catch (Throwable ignored) {}
+                    });
+            if (dlg != null) {
+                dlg.onDismiss = () -> ui.postDelayed(() -> {
+                    if (!done[0]) {
+                        done[0] = true;
+                        try { result.cancel(); } catch (Throwable ignored) {}
+                    }
+                }, 400);
+            } else if (!done[0]) {
+                done[0] = true;
+                try { result.cancel(); } catch (Throwable ignored) {}
+            }
             return true;
         }
 
@@ -1285,7 +1379,7 @@ public class MainActivity extends Activity {
         Json.put(o, "desktop", true);
         Json.put(o, "remoteOn", remote != null && remote.isRunning());
         Json.put(o, "remoteAddr", remote != null && remote.addr() != null ? remote.addr() : "");
-        Json.put(o, "version", "1.1.8");
+        Json.put(o, "version", "1.1.9");
         return o.toString();
     }
 
@@ -1323,7 +1417,7 @@ public class MainActivity extends Activity {
         if (tw.length() > 160) tw = tw.substring(0, 160) + "…";
         Json.put(o, "errTip", tw);
         // v1.1.7：手机全控制需要的状态（版本、网页尺寸、当前输入弹窗、是否有可兜底的视频）
-        Json.put(o, "version", "1.1.8");
+        Json.put(o, "version", "1.1.9");
         Json.put(o, "vw", webView != null ? webView.getWidth() : 0);
         Json.put(o, "vh", webView != null ? webView.getHeight() : 0);
         // v1.1.8：鼠标实际显示状态 / 是否因空闲被隐藏 / 是否有弹窗打开
@@ -2243,7 +2337,7 @@ public class MainActivity extends Activity {
     /** 鼠标隐藏后的小提示条：只在"指针因 10 秒无操作被隐藏"且不在全屏/弹窗时显示 */
     private void updateCursorHint() {
         if (cursorHintView == null) return;
-        boolean show = cursorMode && cursorIdleHidden && !isFullscreen && !dialogShowing && !destroyed;
+        boolean show = cursorMode && cursorIdleHidden && cursorHintVisible && !isFullscreen && !dialogShowing && !destroyed;
         int vis = show ? View.VISIBLE : View.GONE;
         if (cursorHintView.getVisibility() != vis) cursorHintView.setVisibility(vis);
         if (show) {
@@ -2289,8 +2383,11 @@ public class MainActivity extends Activity {
         } else {
             cancelCursorHold();
             cursorIdleHidden = false;
+            cursorHintVisible = false;
             ui.removeCallbacks(cursorIdleTask);
+            ui.removeCallbacks(cursorHintTimeout);
             DialogCursor.setIdleHiddenAll(false);
+            DialogCursor.setHintVisibleAll(false);
             applyBaseCursorVisibility();
             evaluate("window.QCTV&&QCTV.setCursorMode&&QCTV.setCursorMode(false);"
                     + "window.QCTV&&QCTV.setActive&&QCTV.setActive(" + (focusZone == ZONE_WEB) + ")");
@@ -2302,9 +2399,12 @@ public class MainActivity extends Activity {
     /** 任何按键 / 触摸 / 手机遥控操作都调用：立即唤回被自动隐藏的鼠标，并重新计时 10 秒 */
     void onCursorActivity() {
         if (destroyed) return;
-        if (cursorIdleHidden) {
+        if (cursorIdleHidden || cursorHintVisible) {
             cursorIdleHidden = false;
+            cursorHintVisible = false;
+            ui.removeCallbacks(cursorHintTimeout);
             DialogCursor.setIdleHiddenAll(false);
+            DialogCursor.setHintVisibleAll(false);
             applyBaseCursorVisibility();
             notifyRemote();
         }
@@ -2907,9 +3007,12 @@ public class MainActivity extends Activity {
                 break;
             }
             case "showcursor": {
-                // v1.1.8：唤出被自动隐藏的鼠标，并把指针定位到屏幕中央
+                // 唤出被自动隐藏的鼠标，并把指针定位到屏幕中央
                 cursorIdleHidden = false;
+                cursorHintVisible = false;
+                ui.removeCallbacks(cursorHintTimeout);
                 DialogCursor.setIdleHiddenAll(false);
+                DialogCursor.setHintVisibleAll(false);
                 if (cursorMode) {
                     centerCursor();
                 }
@@ -2984,18 +3087,18 @@ public class MainActivity extends Activity {
                 break;
             }
             case "pointer": {
-                // 手机触控板拖动：相对移动电视上的虚拟鼠标
+                // 手机触控板拖动：相对移动电视上的虚拟鼠标（弹窗打开时移动弹窗里的鼠标）
                 String[] sp = (value == null ? "" : value).split(",");
                 try {
                     float dx = Float.parseFloat(sp[0].trim());
                     float dy = sp.length > 1 ? Float.parseFloat(sp[1].trim()) : 0f;
-                    remotePointerMove(dx, dy);
+                    if (!DialogCursor.handleRemotePointer(dx, dy)) remotePointerMove(dx, dy);
                 } catch (Throwable ignored) {
                 }
                 break;
             }
             case "tap":
-                remoteTap();
+                if (!DialogCursor.handleRemoteTap()) remoteTap();
                 break;
             case "scroll": {
                 // 手机触控板双指滚动：按指针位置滚动页面 / 弹窗内部滚动容器
@@ -3003,7 +3106,7 @@ public class MainActivity extends Activity {
                 try {
                     float dx = Float.parseFloat(sp[0].trim());
                     float dy = sp.length > 1 ? Float.parseFloat(sp[1].trim()) : 0f;
-                    remoteScroll(dx, dy);
+                    if (!DialogCursor.handleRemoteScroll(dx, dy)) remoteScroll(dx, dy);
                 } catch (Throwable ignored) {
                 }
                 break;
@@ -3038,6 +3141,15 @@ public class MainActivity extends Activity {
                 toast(submit ? "手机输入：已填入并提交" : "手机输入：已填入");
             }
         });
+    }
+
+    /** 弹窗内手机触控板缩放用：当前网页区宽度（像素） */
+    int remoteViewWidth() {
+        try {
+            return webView != null ? webView.getWidth() : 0;
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 
     /** 手机触控板拖动：按手指位移移动电视上的虚拟鼠标（没开虚拟鼠标时自动切到“始终开启”） */

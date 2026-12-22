@@ -62,12 +62,23 @@ final class DialogCursor {
     private static final LinkedHashMap<Dialog, Session> SESSIONS = new LinkedHashMap<>();
     /** v1.1.8：弹窗内鼠标也跟随"10 秒无操作自动隐藏"；隐藏时弹窗右下角显示小提示条 */
     private static boolean idleHiddenAll = false;
+    /** 提示条只短暂显示几秒，之后自动消失（鼠标保持隐藏） */
+    private static boolean hintVisibleAll = false;
 
     static void setIdleHiddenAll(boolean hidden) {
         idleHiddenAll = hidden;
+        if (!hidden) hintVisibleAll = false;
         for (Session s : new ArrayList<>(SESSIONS.values())) {
             if (s == null || s.detached) continue;
             if (hidden) cancelHold(s);
+            try { refreshAll(s.act); } catch (Throwable ignored) {}
+        }
+    }
+
+    static void setHintVisibleAll(boolean visible) {
+        hintVisibleAll = visible;
+        for (Session s : new ArrayList<>(SESSIONS.values())) {
+            if (s == null || s.detached) continue;
             try { refreshAll(s.act); } catch (Throwable ignored) {}
         }
     }
@@ -124,6 +135,7 @@ final class DialogCursor {
             s.act.setDialogShowing(top() != null);
             if (top() == null) {
                 idleHiddenAll = false;
+                hintVisibleAll = false;
                 try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
             }
         }
@@ -168,7 +180,7 @@ final class DialogCursor {
             if (s.cursor.getVisibility() != vis) s.cursor.setVisibility(vis);
             s.visible = show;
             if (s.hint != null) {
-                boolean showHint = showing && active && idleHiddenAll;
+                boolean showHint = showing && active && idleHiddenAll && hintVisibleAll;
                 int hv = showHint ? View.VISIBLE : View.GONE;
                 if (s.hint.getVisibility() != hv) s.hint.setVisibility(hv);
                 if (showHint) {
@@ -403,9 +415,59 @@ final class DialogCursor {
 
     // ---- 手机遥控接口（弹窗打开时优先由弹窗光标处理）----
 
+    /** v1.1.9：手机触控板拖动 → 移动弹窗里的虚拟鼠标（按弹窗宽度相对网页宽度缩放） */
+    static boolean handleRemotePointer(float dx, float dy) {
+        Session s = top();
+        if (s == null) return false;
+        try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
+        if (!s.act.isDialogCursorActive()) return false;
+        int w = s.layer.getWidth(), h = s.layer.getHeight();
+        if (w <= 0 || h <= 0) return true;
+        ensureSize(s);
+        if (!s.positioned) centerIfNeeded(s);
+        float scale = 1f;
+        int vw = s.act.remoteViewWidth();
+        if (vw > 0) scale = Math.max(0.35f, Math.min(1.5f, (float) w / vw));
+        s.x += dx * scale;
+        s.y += dy * scale;
+        clampPosition(s);
+        applyPosition(s);
+        return true;
+    }
+
+    /** v1.1.9：手机触控板轻点 → 点击弹窗光标当前位置的控件 */
+    static boolean handleRemoteTap() {
+        Session s = top();
+        if (s == null) return false;
+        try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
+        if (!s.act.isDialogCursorActive()) {
+            sendKeyToDialog(s, KeyEvent.KEYCODE_DPAD_CENTER);
+            return true;
+        }
+        if (!s.visible) {
+            // 之前因 10 秒空闲被隐藏：先唤回显示再点击
+            refreshAll(s.act);
+        }
+        click(s);
+        return true;
+    }
+
+    /** v1.1.9：手机双指滚动 → 滚动弹窗内容，不穿透到网页 */
+    static boolean handleRemoteScroll(float dx, float dy) {
+        Session s = top();
+        if (s == null) return false;
+        try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
+        ScrollView sv = findScrollable(s.layer);
+        if (sv != null && Math.abs(dy) >= 1f) {
+            try { sv.scrollBy(0, Math.round(dy)); } catch (Throwable ignored) {}
+        }
+        return true;
+    }
+
     static boolean handleRemoteDirection(String dir) {
         Session s = top();
         if (s == null) return false;
+        try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
         if (s.act.isDialogCursorActive()) {
             int code = "up".equals(dir) ? KeyEvent.KEYCODE_DPAD_UP
                     : "down".equals(dir) ? KeyEvent.KEYCODE_DPAD_DOWN

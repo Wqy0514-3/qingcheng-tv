@@ -1809,6 +1809,91 @@
     return autoNextOn ? '1' : '0';
   };
 
+  // ---------- 网页 <select> 下拉菜单：用大屏友好的自定义菜单替代系统原生下拉（v1.1.9） ----------
+  // 系统原生下拉是独立弹窗，电视虚拟鼠标（叠在 Activity 窗口里）够不到它；这里在网页内画一个
+  // 固定居中的大列表，虚拟鼠标/手机触控板/方向键都能点到。
+  var selectOverlay = null;
+  function closeSelectMenu() {
+    if (selectOverlay && selectOverlay.parentNode) {
+      try { selectOverlay.parentNode.removeChild(selectOverlay); } catch (e) {}
+    }
+    selectOverlay = null;
+  }
+  function openSelectMenu(sel) {
+    closeSelectMenu();
+    var opts = [];
+    try {
+      for (var i = 0; i < sel.options.length; i++) {
+        var o = sel.options[i];
+        if (!o || o.disabled) continue;
+        opts.push({ idx: i, label: String(o.label || o.textContent || o.text || '').replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '') });
+      }
+    } catch (e0) {}
+    if (!opts.length) return;
+    var root = document.createElement('div');
+    root.id = 'qctv-select-overlay';
+    root.setAttribute('style', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:2147483647;background:rgba(0,0,0,0.66);display:flex;align-items:center;justify-content:center;font-family:"PingFang SC","Microsoft YaHei",sans-serif;');
+    var panel = document.createElement('div');
+    panel.setAttribute('style', 'width:min(76vw,660px);max-height:80vh;display:flex;flex-direction:column;background:#0d242a;border:2px solid #2a6672;border-radius:16px;overflow:hidden;box-shadow:0 16px 48px rgba(0,0,0,0.6);');
+    var head = document.createElement('div');
+    head.textContent = '请选择';
+    head.setAttribute('style', 'padding:16px 22px;font-size:24px;font-weight:bold;color:#ff8a3d;border-bottom:1px solid #1b4a54;flex:none;');
+    panel.appendChild(head);
+    var list = document.createElement('div');
+    list.setAttribute('style', 'overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch;');
+    for (var k = 0; k < opts.length; k++) {
+      (function (op) {
+        var row = document.createElement('div');
+        var isSel = op.idx === sel.selectedIndex;
+        row.textContent = (isSel ? '● ' : '　') + (op.label || '（空）');
+        row.setAttribute('style', 'padding:16px 22px;font-size:23px;line-height:1.35;color:' + (isSel ? '#ff8a3d' : '#eaf6f4') + ';font-weight:' + (isSel ? 'bold' : 'normal') + ';border-bottom:1px solid #15373e;cursor:pointer;word-break:break-all;');
+        row.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          try {
+            sel.selectedIndex = op.idx;
+            sel.dispatchEvent(new Event('input', { bubbles: true }));
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          } catch (e1) {}
+          closeSelectMenu();
+        });
+        list.appendChild(row);
+      })(opts[k]);
+    }
+    panel.appendChild(list);
+    var foot = document.createElement('div');
+    foot.textContent = '取消';
+    foot.setAttribute('style', 'padding:15px 22px;text-align:center;font-size:22px;color:#9fc4c4;background:#0a1e23;border-top:1px solid #1b4a54;flex:none;cursor:pointer;');
+    foot.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeSelectMenu();
+    });
+    panel.appendChild(foot);
+    root.appendChild(panel);
+    (document.body || document.documentElement).appendChild(root);
+    // 注意：不要在遮罩上做“点空白关闭”——触屏点 select 后浏览器还会补发一次 click，
+    // 正好会落在刚出现的遮罩上，菜单会瞬间被关掉。取消请点底部「取消」按钮。
+    selectOverlay = root;
+  }
+  function onSelectIntercept(e) {
+    var t = e && e.target;
+    var sel = null;
+    while (t && t !== document) {
+      try {
+        if (t.tagName && String(t.tagName).toUpperCase() === 'SELECT') { sel = t; break; }
+      } catch (x) {}
+      t = t.parentNode;
+    }
+    if (!sel) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === 'mousedown' || e.type === 'touchstart') {
+      try { e.stopImmediatePropagation(); } catch (x2) {}
+      openSelectMenu(sel);
+    }
+  }
+
   // ---------- 各文档（主文档 + 同源 iframe）统一绑定事件（v1.9） ----------
   var boundDocs = [];
   function onVideoEvent(e, type) {
@@ -1830,6 +1915,11 @@
     try {
       doc.addEventListener('touchstart', function () { armAt = new Date().getTime(); }, true);
       doc.addEventListener('mousedown', function () { armAt = new Date().getTime(); }, true);
+      try {
+        doc.addEventListener('touchstart', onSelectIntercept, true);
+        doc.addEventListener('mousedown', onSelectIntercept, true);
+        doc.addEventListener('click', onSelectIntercept, true);
+      } catch (eSel) {}
       doc.addEventListener('focusin', onFocusIn, true);
       doc.addEventListener('error', onMediaError, true);
       doc.addEventListener('play', function (e) { onVideoEvent(e, 'play'); }, true);

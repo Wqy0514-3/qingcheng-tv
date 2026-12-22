@@ -50,9 +50,10 @@ public final class Prefs {
     }
 
     public String cursorMode() {
-        String s = sp.getString(K_CURSOR, CURSOR_AUTO);
-        if (CURSOR_ON.equals(s) || CURSOR_OFF.equals(s)) return s;
-        return CURSOR_AUTO;
+        // v1.1.9：虚拟鼠标默认“始终开启”（老用户没改过设置也直接生效；仍可在菜单/手机遥控里切换）
+        String s = sp.getString(K_CURSOR, CURSOR_ON);
+        if (CURSOR_AUTO.equals(s) || CURSOR_OFF.equals(s)) return s;
+        return CURSOR_ON;
     }
 
     public void setCursorMode(String mode) {
