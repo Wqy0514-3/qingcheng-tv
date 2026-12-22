@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 虚拟鼠标指针：白色箭头 + 深色描边，在浅色/深色网页上都清晰可见；热点（箭头尖端）约在 (3.5, 2)/24 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:strokeColor="#FF0B1517"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M3.5,2 L3.5,20.6 L8.8,15.4 L12.1,22.2 L15.4,20.8 L12.2,14.6 L19.2,14.6 Z" />
+</vector>

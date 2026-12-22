@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_panel"
+    android:fillViewport="true"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <!-- 标题栏：标题 + 关闭按钮（打开设置界面即可看到） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:text="设置"
+                android:textColor="@color/brand_orange"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnMenuCloseTop"
+                style="@style/DlgBtn.Ghost"
+                android:layout_height="34dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="关闭"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="6dp"
+            android:text="搜索源"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/chipBaidu"
+                style="@style/FilterChip"
+                android:text="百度" />
+
+            <TextView
+                android:id="@+id/chipBing"
+                style="@style/FilterChip"
+                android:text="必应" />
+
+            <TextView
+                android:id="@+id/chipSo"
+                style="@style/FilterChip"
+                android:text="360" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginTop="10dp"
+            android:text="选项"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/rowZoom"
+            style="@style/MenuRow"
+            android:text="网页缩放：100%" />
+
+        <TextView
+            android:id="@+id/rowCursor"
+            style="@style/MenuRow"
+            android:text="虚拟鼠标：自动" />
+
+        <TextView
+            android:id="@+id/rowVideo"
+            style="@style/MenuRow"
+            android:text="视频控制" />
+
+        <TextView
+            android:id="@+id/rowRemote"
+            style="@style/MenuRow"
+            android:text="手机扫码遥控（仅局域网）" />
+
+        <TextView
+            android:id="@+id/rowHistory"
+            style="@style/MenuRow"
+            android:text="历史记录" />
+
+        <TextView
+            android:id="@+id/rowCache"
+            style="@style/MenuRow"
+            android:text="清除缓存与 Cookie" />
+
+        <TextView
+            android:id="@+id/rowPrivacy"
+            style="@style/MenuRow"
+            android:text="隐私与合规说明" />
+
+        <TextView
+            android:id="@+id/rowExit"
+            style="@style/MenuRow"
+            android:text="退出青橙TV" />
+
+        <!-- 底部关闭按钮（与其它弹窗一致） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnMenuClose"
+                style="@style/DlgBtn.Primary"
+                android:text="关闭" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

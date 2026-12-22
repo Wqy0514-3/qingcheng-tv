@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_root">
+
+    <LinearLayout
+        android:id="@+id/pageRoot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- 顶部工具栏 -->
+        <LinearLayout
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:background="@color/bar_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:id="@+id/btnBack"
+                style="@style/ToolIcon"
+                android:contentDescription="后退"
+                android:src="@drawable/ic_back" />
+
+            <ImageView
+                android:id="@+id/btnForward"
+                style="@style/ToolIcon"
+                android:contentDescription="前进"
+                android:src="@drawable/ic_forward" />
+
+            <ImageView
+                android:id="@+id/btnHome"
+                style="@style/ToolIcon"
+                android:contentDescription="主页"
+                android:src="@drawable/ic_home" />
+
+            <ImageView
+                android:id="@+id/btnRefresh"
+                style="@style/ToolIcon"
+                android:contentDescription="刷新"
+                android:src="@drawable/ic_refresh" />
+
+            <TextView
+                android:id="@+id/btnEngine"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_engine_chip"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="10dp"
+                android:singleLine="true"
+                android:text="百度 ▾"
+                android:textColor="@color/chip_text"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/btnAddress"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_address"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_search"
+                    android:tint="@color/brand_teal" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/addrTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:duplicateParentState="true"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:text="青橙TV"
+                        android:textColor="@color/address_title"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/addrUrl"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:duplicateParentState="true"
+                        android:ellipsize="end"
+                        android:singleLine="true"
+                        android:text="点此输入网址，或搜索内容"
+                        android:textColor="@color/address_url"
+                        android:textSize="11sp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/btnVoice"
+                style="@style/ToolIcon"
+                android:contentDescription="语音搜索"
+                android:src="@drawable/ic_mic" />
+
+            <ImageView
+                android:id="@+id/btnRemote"
+                style="@style/ToolIcon"
+                android:contentDescription="手机扫码遥控"
+                android:src="@drawable/ic_remote" />
+
+            <ImageView
+                android:id="@+id/btnMenu"
+                style="@style/ToolIcon"
+                android:contentDescription="菜单"
+                android:src="@drawable/ic_menu" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/webContainer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:background="@color/bg_root">
+
+            <WebView
+                android:id="@+id/webView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@color/bg_root" />
+
+            <ProgressBar
+                android:id="@+id/progress"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3dp"
+                android:layout_gravity="top"
+                android:max="100"
+                android:progress="0"
+                android:progressBackgroundTint="#00000000"
+                android:progressTint="@color/brand_orange"
+                android:visibility="gone" />
+
+            </FrameLayout>
+    </LinearLayout>
+
+    <!-- 虚拟鼠标指针：挂在根布局上，可覆盖顶栏与网页区（没有连接物理鼠标时由遥控器/手机方向键驱动） -->
+    <ImageView
+        android:id="@+id/mouseCursor"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="top|start"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/ic_mouse_cursor"
+        android:visibility="gone" />
+
+    <!-- 网页视频全屏容器 -->
+    <FrameLayout
+        android:id="@+id/fullscreenContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#FF000000"
+        android:visibility="gone" />
+
+    <!-- 全屏播放操作提示 -->
+    <TextView
+        android:id="@+id/hud"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="28dp"
+        android:background="@drawable/bg_hud"
+        android:paddingStart="24dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="10dp"
+        android:text="◀◀ 后退10秒   确认键 播放/暂停   前进10秒 ▶▶"
+        android:textColor="#FFEAF6F4"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</FrameLayout>

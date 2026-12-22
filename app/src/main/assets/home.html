@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>青橙TV</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    background: #07171b;
+    background-image: radial-gradient(circle at 88% -10%, #115058 0%, #0b2d34 38%, #07171b 78%);
+    color: #eaf6f4;
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
+    -webkit-user-select: none; user-select: none;
+    overflow-x: hidden;
+  }
+  .wrap { width: 100%; min-height: 100vh; padding: 1.5vw 3.6vw 1vw; display: flex; flex-direction: column; }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; }
+  .brand img { width: 5vw; height: 5vw; border-radius: 1.2vw; }
+  .brand .txt { margin-left: 1.2vw; }
+  .brand .name { font-size: 2.5vw; font-weight: 800; letter-spacing: .1vw; line-height: 1.1; }
+  .brand .name em { color: #ff8a3d; font-style: normal; }
+  .brand .slogan { margin-top: .3vw; font-size: 1.05vw; color: #8fb0b0; letter-spacing: .08vw; }
+  .clock { text-align: right; color: #8fb0b0; font-size: 1.1vw; line-height: 1.5; }
+  .clock b { display: block; font-size: 2vw; color: #eaf6f4; font-weight: 600; letter-spacing: .05vw; }
+
+  .search { margin-top: 1.3vw; display: flex; align-items: center; height: 4.7vw; padding: 0 1.6vw 0 2vw; border-radius: 999px;
+    background: rgba(255,255,255,.075); border: 2px solid rgba(255,255,255,.14); cursor: pointer; outline: none; }
+  .search .ic { width: 2vw; height: 2vw; flex: none; margin-right: 1.2vw; }
+  .search .ph { flex: 1; font-size: 1.65vw; color: #9fb8b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search .tag { flex: none; font-size: 1.15vw; padding: .45vw 1.2vw; border-radius: 999px; background: rgba(25,184,176,.22); color: #6fe3da; }
+  .search:focus { border-color: #ff8a3d; background: rgba(255,138,61,.12); }
+  .search:focus .ph { color: #fff; }
+
+  .chips { margin-top: .65vw; display: flex; align-items: center; }
+  .chips .label { font-size: 1.1vw; color: #8fb0b0; margin-right: 1vw; flex: none; }
+  .chips .list { display: flex; flex-wrap: wrap; }
+  .chip { outline: none; cursor: pointer; border: 2px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); color: #dff2ef;
+    font-family: inherit; font-size: 1.25vw; padding: .55vw 1.5vw; border-radius: 999px; margin-right: .8vw; }
+  .chip.on { background: #19b8b0; border-color: #19b8b0; color: #04201f; font-weight: 700; }
+  .chip:focus { border-color: #ff8a3d; background: #ff8a3d; color: #1b0e05; font-weight: 700; }
+
+  .sec { margin-top: 1.1vw; display: flex; align-items: center; justify-content: space-between; }
+  .sec .t { font-size: 1.3vw; color: #b9d3d2; font-weight: 600; letter-spacing: .06vw; }
+  .sec .t i { display: inline-block; width: .35vw; height: 1.3vw; background: #ff8a3d; border-radius: .2vw; margin-right: .6vw; vertical-align: -.15vw; }
+  .sec .more { outline: none; cursor: pointer; background: none; border: none; color: #8fb0b0; font-family: inherit; font-size: 1.05vw; padding: .3vw .8vw; border-radius: .6vw; }
+  .sec .more:focus { background: #ff8a3d; color: #1b0e05; }
+
+  .grid { margin-top: .6vw; display: flex; }
+  .card { flex: 1; outline: none; cursor: pointer; display: flex; align-items: center; height: 7.5vw; padding: 0 1.3vw; margin-right: 1vw;
+    border-radius: 1.3vw; background: rgba(255,255,255,.065); border: 2px solid rgba(255,255,255,.09); text-decoration: none; color: #eaf6f4; }
+  .card:last-child { margin-right: 0; }
+  .card .ico { flex: none; width: 4.2vw; height: 4.2vw; border-radius: 1.1vw; display: flex; align-items: center; justify-content: center;
+    font-size: 2vw; font-weight: 800; color: #fff; margin-right: 1vw; }
+  .card .nm { font-size: 1.45vw; font-weight: 700; line-height: 1.2; white-space: nowrap; }
+  .card .ds { margin-top: .35vw; font-size: .95vw; color: #8fb0b0; white-space: nowrap; }
+  .card:focus { border-color: #ff8a3d; background: rgba(255,138,61,.16); transform: translateY(-.25vw); }
+  .card:focus .ds { color: #ffd2b0; }
+
+  .hist { margin-top: .55vw; display: flex; flex-wrap: wrap; }
+  .hitem { width: calc(50% - .5vw); margin: 0 .5vw .8vw 0; outline: none; cursor: pointer; display: flex; align-items: center; height: 3.7vw;
+    padding: 0 1.2vw; border-radius: .9vw; background: rgba(255,255,255,.05); border: 2px solid transparent; color: #d9ecea; text-decoration: none; }
+  .hitem .dot { flex: none; width: .55vw; height: .55vw; border-radius: 50%; background: #19b8b0; margin-right: .9vw; }
+  .hitem .ht { flex: 1; font-size: 1.15vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hitem .hh { flex: none; margin-left: .8vw; font-size: .9vw; color: #7e9b9c; max-width: 12vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hitem:focus { border-color: #ff8a3d; background: rgba(255,138,61,.14); }
+  .empty { font-size: 1.1vw; color: #6e888a; padding: .3vw 0; }
+
+  .foot { margin-top: auto; padding-top: .7vw; display: flex; align-items: center; justify-content: space-between; gap: 1vw;
+    font-size: .98vw; color: #6e888a; white-space: nowrap; }
+  .foot .ok { color: #4fd1c5; }
+  .foot .dev { display: inline-flex; align-items: center; gap: .35vw; }
+  .foot .dev b { color: #b9d3d2; font-weight: 600; }
+  .foot .dev .sep { color: #4b6566; margin: 0 .2vw; }
+  .foot .dev .site { outline: none; cursor: pointer; color: #6fe3da; text-decoration: underline; text-underline-offset: 2px;
+    border-radius: .45vw; padding: .15vw .55vw; margin: -.15vw -.1vw; }
+  .foot .dev .site:focus { background: #ff8a3d; color: #1b0e05; text-decoration: none; box-shadow: 0 0 0 2px #ff8a3d; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <img src="logo.png" alt="青橙TV">
+      <div class="txt">
+        <div class="name">青橙<em>TV</em></div>
+        <div class="slogan">客厅大屏浏览器 · 电视 TV 版</div>
+      </div>
+    </div>
+    <div class="clock" id="clock"></div>
+  </div>
+
+  <div class="search" id="searchBar" tabindex="0" role="button" data-nav-down="#engineChips .chip.on">
+    <svg class="ic" viewBox="0 0 24 24" fill="#19b8b0"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+    <span class="ph" id="searchPh">按确认键输入网址或搜索内容</span>
+    <span class="tag" id="searchTag">百度</span>
+  </div>
+
+  <div class="chips">
+    <span class="label">搜索源</span>
+    <div class="list" id="engineChips"></div>
+  </div>
+
+  <div class="sec"><span class="t"><i></i>快捷入口</span></div>
+  <div class="grid" id="shortcuts"></div>
+
+  <div class="sec"><span class="t"><i></i>最近访问</span><button class="more" id="clearHis" tabindex="0">清空记录</button></div>
+  <div class="hist" id="history"></div>
+
+  <div class="foot">
+    <span class="dev" id="footLeft">
+      <b>蒙阴乾羽网络科技有限公司</b><span class="sep">·</span>官网
+      <span class="site" id="devSite" role="link" tabindex="0">qy69.cn</span><span class="sep">·</span>邮箱 qy@qycn.cc
+    </span>
+    <span class="ok" id="footRight"></span>
+  </div>
+</div>
+
+<script>
+(function () {
+  function nativeCmd(msg) {
+    try { return window.prompt('QCTV|' + msg); } catch (e) { return null; }
+  }
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  var state = {};
+  try { state = JSON.parse(nativeCmd('home:state') || '{}') || {}; } catch (e) { state = {}; }
+
+  // 搜索框
+  $('searchBar').addEventListener('click', function () { nativeCmd('home:input'); });
+  $('searchBar').addEventListener('keydown', function (e) {
+    if (e.keyCode === 13) { nativeCmd('home:input'); }
+  });
+
+  // 搜索源
+  var engines = state.engines || [];
+  var curEngine = state.engine || 'baidu';
+  function renderEngines() {
+    var box = $('engineChips');
+    box.innerHTML = '';
+    for (var i = 0; i < engines.length; i++) {
+      (function (e) {
+        var b = document.createElement('button');
+        b.className = 'chip' + (e.id === curEngine ? ' on' : '');
+        b.setAttribute('tabindex', '0');
+        b.setAttribute('data-nav-up', '#searchBar');
+        b.setAttribute('data-nav-down', '#shortcuts .card');
+        if (i === engines.length - 1) { b.setAttribute('data-nav-right', 'none'); }
+        b.textContent = e.name;
+        b.addEventListener('click', function () {
+          curEngine = e.id;
+          var all = box.querySelectorAll('.chip');
+          for (var k = 0; k < all.length; k++) { all[k].className = 'chip' + (all[k] === b ? ' on' : ''); }
+          nativeCmd('home:engine|' + e.id);
+          var tag = $('searchTag');
+          if (tag) tag.textContent = e.name;
+        });
+        box.appendChild(b);
+      })(engines[i]);
+    }
+    if (engines.length) {
+      var cur = null;
+      for (var j = 0; j < engines.length; j++) { if (engines[j].id === curEngine) cur = engines[j]; }
+      if (cur) $('searchTag').textContent = cur.name;
+    }
+  }
+  renderEngines();
+
+  // 快捷入口：百度、必应、360
+  var shortcuts = [
+    { name: '百度', desc: '百度首页', ch: '度', color: 'linear-gradient(135deg,#2b3be5,#4d6bff)', url: 'https://www.baidu.com/' },
+    { name: '必应', desc: '必应首页', ch: '必', color: 'linear-gradient(135deg,#0a8f84,#12c2b4)', url: 'https://cn.bing.com/' },
+    { name: '360', desc: '360 搜索', ch: '3', color: 'linear-gradient(135deg,#17a34a,#3fd06a)', url: 'https://www.so.com/' }
+  ];
+  (function renderShortcuts() {
+    var box = $('shortcuts');
+    for (var i = 0; i < shortcuts.length; i++) {
+      (function (s) {
+        var a = document.createElement('div');
+        a.className = 'card';
+        a.setAttribute('tabindex', '0');
+        a.setAttribute('role', 'button');
+        a.innerHTML = '<span class="ico" style="background:' + s.color + '">' + esc(s.ch) + '</span>' +
+          '<span><div class="nm">' + esc(s.name) + '</div><div class="ds">' + esc(s.desc) + '</div></span>';
+        a.addEventListener('click', function () { nativeCmd('home:open|' + s.url); });
+        box.appendChild(a);
+      })(shortcuts[i]);
+    }
+  })();
+
+  // 最近访问
+  function renderHistory() {
+    var box = $('history');
+    var his = state.history || [];
+    box.innerHTML = '';
+    if (!his.length) {
+      var em = document.createElement('div');
+      em.className = 'empty';
+      em.textContent = '暂无访问记录，按方向键选「快捷入口」或点上方搜索框开始浏览。';
+      box.appendChild(em);
+      return;
+    }
+    for (var i = 0; i < his.length; i++) {
+      (function (h) {
+        var a = document.createElement('div');
+        a.className = 'hitem';
+        a.setAttribute('tabindex', '0');
+        a.setAttribute('role', 'button');
+        a.innerHTML = '<span class="dot"></span><span class="ht">' + esc(h.title || h.host || h.url) + '</span><span class="hh">' + esc(h.host || '') + '</span>';
+        a.addEventListener('click', function () { nativeCmd('home:open|' + h.url); });
+        box.appendChild(a);
+      })(his[i]);
+    }
+  }
+  renderHistory();
+  $('clearHis').addEventListener('click', function () {
+    nativeCmd('home:clearHistory');
+    state.history = [];
+    renderHistory();
+  });
+
+  // 开发者官网：在青橙TV 内打开
+  (function () {
+    var site = $('devSite');
+    if (!site) { return; }
+    function openSite() { nativeCmd('home:open|https://qy69.cn'); }
+    site.addEventListener('click', openSite);
+    site.addEventListener('keydown', function (e) {
+      if (e.keyCode === 13 || e.keyCode === 23) { e.preventDefault(); openSite(); }
+    });
+  })();
+
+  // 遥控状态
+  if (state.remoteOn && state.remoteAddr) {
+    $('footRight').textContent = '手机遥控已就绪 · ' + state.remoteAddr;
+  }
+
+  // 时钟
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function tick() {
+    var d = new Date();
+    var wd = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()];
+    $('clock').innerHTML = '<b>' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</b>' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + wd;
+  }
+  tick();
+  window.setInterval(tick, 15000);
+})();
+</script>
+</body>
+</html>

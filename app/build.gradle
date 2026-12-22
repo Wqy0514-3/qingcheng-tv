@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.qianyu.qingchengtv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.qianyu.qingchengtv"
+        minSdk 23
+        targetSdk 34
+        versionCode 7
+        versionName "1.1.5"
+        resourceConfigurations += ["zh", "en"]
+    }
+
+    signingConfigs {
+        // 本地离线工具：Release 直接使用本机 debug keystore 签名，保证 APK 可直接安装与覆盖升级
+        release {
+            initWith signingConfigs.debug
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+        disable 'HardcodedText'
+    }
+}
+
+dependencies {
+    // 唯一第三方库：ZXing Core 是纯 Java 二维码编码算法库，没有任何网络、统计、埋点代码
+    implementation 'com.google.zxing:core:3.4.1'
+}
