@@ -1,8 +1,10 @@
-# 青橙TV（QingChengTV）v1.1.5
+# 青橙TV（QingChengTV）v1.1.6
 
-面向 **Android TV 电视大屏** 的本地浏览器：固定大屏桌面模式（1600 宽电脑版网页）、百度 / 必应 / 360 三路搜索，遥控器 + 虚拟鼠标 + 实体鼠标 + 语音输入，HTML5 视频播放与全屏适配，**纯局域网** 手机扫码遥控（固定端口 39285、无口令、支持多台手机同时连接，新手机扫码连上后自动关闭二维码界面）。
+面向 **Android TV 电视大屏** 的本地浏览器：固定大屏桌面模式（1600 宽电脑版网页）、百度 / 必应 / 360 三路搜索，遥控器 + 虚拟鼠标 + 实体鼠标 + 语音输入，HTML5 视频播放与全屏适配、**视频播放结束自动连播下一个（兼容所有视频平台）**，弹窗 / 子窗口独立滚动，**纯局域网** 手机扫码遥控（固定端口 39285、无口令、支持多台手机同时连接，新手机扫码连上后自动关闭二维码界面）。
 
-> **v1.1.5 新增**：**取消手机扫码随机口令**，改用固定端口 `39285`（被占用时顺延 39286–39304），只要电视 IP 不变，重启应用后地址依然有效；**支持多台手机同时连接并同时遥控**；**删除首页/手机遥控页/历史弹窗中的“纯本地运行、无推送、无广告、数据仅保存在本机不上传不统计不追踪”等提示**（扫码界面的局域网说明与隐私合规说明按需求保留）；**电视端首页底部新增公司信息**「蒙阴乾羽网络科技有限公司 · 官网 qy69.cn · 邮箱 qy@qycn.cc」，官网可点击并在青橙TV 内打开；**手机遥控页删除功能键旁的小字说明，最底部新增可折叠的完整使用说明书**；**修复电视端经常闪退**（WebView 渲染进程崩溃自动原地重建、全局未捕获异常自动回首页、弹窗生命周期与低内存加固）。
+> **v1.1.6 新增**：**视频播放结束后自动播放下一个视频**——监听页面视频 `ended` 事件，自动识别并点击常见平台（央视网、YouTube、B 站、西瓜/抖音、腾讯、爱奇艺、优酷、芒果等）的下一集按钮，或按选集列表当前项 / 标题集数（第 N 集 → 第 N+1 集）/ 「下一集、Next episode」等文字按钮查找下一个，信息流站点回退方向键；若网站自己已经连播则自动放弃避免跳集，并带 6 秒防重锁；跳转后自动续播下一页视频。**修复鼠标在子窗口 / 弹窗内无法单独滑动子窗口和弹窗**——真实鼠标滚轮、虚拟鼠标边缘滚动、手机遥控滑动现在优先滚动鼠标下方的弹窗 / 子窗口内部滚动容器，边界处也不会带动底层页面，主页面仍可正常滚动。
+
+> **v1.1.5**：**取消手机扫码随机口令**，改用固定端口 `39285`（被占用时顺延 39286–39304），只要电视 IP 不变，重启应用后地址依然有效；**支持多台手机同时连接并同时遥控**；**删除首页/手机遥控页/历史弹窗中的“纯本地运行、无推送、无广告、数据仅保存在本机不上传不统计不追踪”等提示**（扫码界面的局域网说明与隐私合规说明按需求保留）；**电视端首页底部新增公司信息**「蒙阴乾羽网络科技有限公司 · 官网 qy69.cn · 邮箱 qy@qycn.cc」，官网可点击并在青橙TV 内打开；**手机遥控页删除功能键旁的小字说明，最底部新增可折叠的完整使用说明书**；**修复电视端经常闪退**（WebView 渲染进程崩溃自动原地重建、全局未捕获异常自动回首页、弹窗生命周期与低内存加固）。
 
 > **v1.1.4**：**所有弹窗（扫码、设置、隐私、输入、历史等）里都能用虚拟鼠标点击**；**用手机确认键点击顶栏不再误触「再按一次返回退出青橙TV」**；隐私说明里的**开发者官网 `qy69.cn` 可点击，点击后通过青橙TV 直接打开**（手机遥控页页脚官网链接同样可在电视上打开）；**手机滑动板速度调慢**，滑动更稳。
 
@@ -16,36 +18,36 @@
 
 | 文件 | 说明 |
 |---|---|
-| `dist/青橙TV-v1.1.5.apk` | 可直接安装的 release 安装包（本地发布目录，572,238 字节，约 559 KB）；可直接覆盖安装 v1.1.4 / v1.1.3 / v1.1.2 / v1.1.1 / v1.1.0 / v1.0.0（同一签名） |
-| `release/qingcheng-tv-v1.1.5.apk` | 开源仓库附带的同一安装包（与 `dist/青橙TV-v1.1.5.apk` 字节一致） |
-| `dist/青橙TV-v1.1.4.apk` | 上一版安装包（保留备查） |
+| `dist/青橙TV-v1.1.6.apk` | 可直接安装的 release 安装包（本地发布目录，581,641 字节，约 568 KB）；可直接覆盖安装 v1.1.5 / v1.1.4 / v1.1.3 / v1.1.2 / v1.1.1 / v1.1.0 / v1.0.0（同一签名） |
+| `release/qingcheng-tv-v1.1.6.apk` | 开源仓库附带的同一安装包（与 `dist/青橙TV-v1.1.6.apk` 字节一致） |
+| `dist/青橙TV-v1.1.5.apk` | 上一版安装包（保留备查） |
 | `app/` | 完整工程源码（Java + 原生资源 + 网页资产） |
-| `docs/screenshots/` | 真机（模拟器）实测截图（v1.1.5 新增截图见 `_work/`） |
+| `docs/screenshots/` | 真机（模拟器）实测截图（v1.1.6 测试截图见 `_work/`） |
 | `README.md` | 本文档 |
 
 **安装包校验信息**
 
-- 包名：`com.qianyu.qingchengtv`　版本：`1.1.5`（versionCode `7`）
-- 文件大小：572,238 字节（约 559 KB）
-- SHA-256：`061d4894e7bbe24f24c38ced4ec20493de05fa1334aedc15abea45783c0f52c6`
-- MD5：`7d7021c9d4272e098272ceb1a6506b1c`
-- 签名：APK Signature Scheme **V1 + V2** 校验通过；使用本机 debug keystore 本地签名（证书 `C=US, O=Android, CN=Android Debug`，SHA-256 指纹 `6ad55ff4a5f35fd6cafe9dd217bf1afc75c16c3a03263bd2010e055af9c2b073`，与 v1.1.4 / v1.1.3 / v1.1.2 / v1.1.1 / v1.1.0 / v1.0.0 相同）。**没有使用任何云端签名 / 远程验签服务**。
+- 包名：`com.qianyu.qingchengtv`　版本：`1.1.6`（versionCode `8`）
+- 文件大小：581,641 字节（约 568 KB）
+- SHA-256：`e9ab3b484e07eccbc0491d0ada5c46313cda9e9c0ec197f6c51ef8283201efd3`
+- MD5：`020e173c9b018f50a21067b3d54b282a`
+- 签名：APK Signature Scheme **V1 + V2** 校验通过；使用本机 debug keystore 本地签名（证书 `C=US, O=Android, CN=Android Debug`，SHA-256 指纹 `6ad55ff4a5f35fd6cafe9dd217bf1afc75c16c3a03263bd2010e055af9c2b073`，与 v1.1.5 / v1.1.4 / v1.1.3 / v1.1.2 / v1.1.1 / v1.1.0 / v1.0.0 相同）。**没有使用任何云端签名 / 远程验签服务**。
 - 系统要求：Android 6.0（API 23）及以上；推荐 Android 8.0+ 的电视 / 电视盒子；`minSdk 23`、`targetSdk 34`。纯 Java 代码、**不含任何 .so 原生库**，armv7 / arm64 / x86 全架构通用。
 
-**发布与下载（v1.1.5）**
+**发布与下载（v1.1.6）**
 
 - GitHub 仓库：https://github.com/Wqy0514-3/qingcheng-tv
-- GitHub Release：https://github.com/Wqy0514-3/qingcheng-tv/releases/tag/v1.1.5
+- GitHub Release：https://github.com/Wqy0514-3/qingcheng-tv/releases/tag/v1.1.6
 - Gitee 仓库：https://gitee.com/qywangluokeji/qingcheng-tv
-- Gitee Release：https://gitee.com/qywangluokeji/qingcheng-tv/releases/tag/v1.1.5
+- Gitee Release：https://gitee.com/qywangluokeji/qingcheng-tv/releases/tag/v1.1.6
 - 官网下载页（电视 TV 版浏览器）：https://www.qy69.cn/qingcheng-tv/
-- 官网 APK：https://www.qy69.cn/downloads/qingcheng-tv-v1.1.5.apk
+- 官网 APK：https://www.qy69.cn/downloads/qingcheng-tv-v1.1.6.apk
 - 官网说明：https://www.qy69.cn/qingcheng-tv/README.md
 
 **安装方法（任选其一）**
 
 1. U 盘拷入 APK → 电视文件管理器里点击安装（需允许「安装未知来源应用」）。
-2. 电脑 adb：`adb connect 电视IP:5555` → `adb install -r 青橙TV-v1.1.5.apk`（已装旧版的电视会升级并保留设置与历史）。
+2. 电脑 adb：`adb connect 电视IP:5555` → `adb install -r 青橙TV-v1.1.6.apk`（已装旧版的电视会升级并保留设置与历史）。
 3. 电视助手类 App 的「本地安装」功能。
 
 ---
@@ -76,6 +78,8 @@
 | 20 | 删除手机端遥控器功能键旁的小字说明；最底部加使用说明书（v1.1.5） | ✔ `remote.html` 删除方向键/输入/浏览设置三处 `.hint` 小字及滑动板长文案；页脚最底部新增可折叠 `<details id="manual">` 使用说明书（连接、方向键/功能键、滑动屏幕、搜索源与输入、虚拟鼠标、播放控制、常见问题七节） |
 | 21 | 修复电视端经常闪退（v1.1.5） | ✔ WebView 渲染进程崩溃时 `recoverFromRendererCrash` 原地销毁损坏实例并重建、自动重载当前页（60 秒内连续 ≥3 次回首页）；新增 `QCTVApp` 全局未捕获异常兜底：记录恢复标记并尝试自动拉起回首页（受系统后台启动限制时下次手动打开自动回首页并清理坏页）；`DialogCursor.dismissAllFor` + 各弹窗/页面操作 finishing/destroyed 守卫、`HistoryStore` 数据库异常捕获、`onTrimMemory/onLowMemory` 释放内存、`largeHeap=true`；模拟器实测杀死 WebView 渲染进程后应用不退出，1.5 秒内原地重建并 Toast「网页内核异常，已自动恢复」 |
 | 22 | 开源到 GitHub 与 Gitee，把安装包和说明放到 qy69.cn 并注明是电视 TV 版浏览器（v1.1.5） | ✔ 已完成：GitHub 仓库、v1.1.5 Release、Gitee 仓库、Gitee v1.1.5 发行版（含 APK 附件）、qy69.cn 下载页与 README 均已上线；官网首页与青橙浏览器页均加 TV 版入口 |
+| 23 | 播放完一个视频继续自动播放下一个，兼容所有视频平台（v1.1.6） | ✔ `tvnav.js` v1.8：捕获 `ended` 事件 → 依次按「央视网播放列表 → 各平台固定下一集选择器 → 通用选集列表当前项 → 标题/列表集数 N→N+1 → 下一集文字按钮 → 信息流模拟方向键」查找并点击；点击前写 `sessionStorage.qctvAutoNext`，新页面 20 秒内自动续播；若网站自己已切集/已播放则放弃，6 秒防重复；实测平台按钮、文字按钮、选集列表、集数匹配、CCTV 播放列表（含干扰 tab）均自动跳转并续播，禁用按钮场景不误跳 |
+| 24 | 修复鼠标在子窗口 / 弹窗内无法单独滑动子窗口和弹窗（v1.1.6） | ✔ 真实鼠标滚轮、虚拟鼠标边缘滚动、手机遥控滑动均优先命中指针下方的可滚动子容器 / 弹窗（含同源 iframe），弹窗内滚到边界时消费事件、不带动底层页面；脚本滚动测试、真实 `ACTION_SCROLL` 注入、手机滑动与虚拟光标边缘滚动全部通过 |
 
 ---
 
@@ -168,6 +172,7 @@
   - 进入全屏后宿主接管方向键/确认键/返回键：左右 ±10 秒（连按累加）、确认播放/暂停、上下呼出 HUD、返回退出全屏。
 - 进入全屏期间网页脚本**暂停所有 JS 弹窗（prompt 通道）**，退出全屏后补报状态——规避 WebView「全屏中弹 prompt 会强制退出全屏」的问题。
 - 大屏适配：`viewport 1:1`、`useWideViewPort + loadWithOverviewMode`、视频宽度自适应容器；页面缩放可调。
+- **自动连播下一个（v1.1.6）**：视频 `ended` 后由 `tvnav.js` 自动查找并点击「下一集 / 下一个视频」；详见 §3.13。网站自己已切集或正在播下一个时自动放弃，避免重复跳集。
 
 ### 3.7 错误页
 
@@ -185,7 +190,8 @@
   - **手动开关兜底**：设置菜单和手机遥控页都新增「虚拟鼠标：自动 / 始终开启 / 关闭」——自动（默认）；始终开启（所有页面包括首页都显示箭头）；关闭（永不显示箭头）。若某个电视型号仍然误判，直接在手机遥控页点一下「虚拟鼠标」切到「始终开启」即可，不用回电视菜单。
   - **诊断字段**：`/api/poll` 返回 `cursor`（当前网页是否启用）、`cursorMode`（auto/on/off）、`mouse`（系统设备表判定）、`mouseSeen`（是否真的收到过鼠标移动）、`tv`（是否电视模式）、`mouseDev`（检测到的鼠标类设备清单及跳过原因），方便远程排查。
 - **移动**：每次按方向键移动 `max(24px, 屏幕短边 × 4.5%)`（1080p 下约 42 像素）；**按住方向键**约 0.32 秒后开始连发（每 60ms 一步），并在 1.4 秒内逐渐加速到 2.4 倍；指针移动时同步向网页发送 `mousemove / mouseover` 悬停事件，网页的 hover 菜单、按钮高亮会跟着指针走。
-- **边缘滑动（上下左右）**：指针已经到达画面边缘时，**继续按同一方向**就是滑动页面——在 WebView 上合成一次真实触摸滑动（竖向每次滑约 1/4 屏高、横向每次滑约 1/5 屏宽，连续按连续滑）。例如指针在最下方还按 ↓ 就向下滚；指针在最上方还按 ↑ 就向上滚，滚到页顶后再按 ↑ 则把焦点移交顶栏。
+- **边缘滑动（上下左右）**：指针已经到达画面边缘时，**继续按同一方向**就是滑动页面——v1.1.6 起先滚动指针下方的弹窗 / 子窗口内部滚动容器，内部不可滚动时再滚网页主体；连续按连续滚。例如指针在最下方还按 ↓ 就向下滚；指针在最上方还按 ↑ 就向上滚，滚到页顶后再按 ↑ 则把焦点移交顶栏。
+- **弹窗 / 子窗口独立滚动（v1.1.6）**：真实鼠标滚轮、虚拟鼠标边缘滚动、手机遥控滑动都按指针所在位置命中最近的可滚动子容器或弹窗（含同源 iframe）；弹窗内容滚到边界时事件被消费，不再带动底层页面一起滚。
 - **点击**：按遥控器**确认键 / Enter** 在指针当前位置点击（发送触摸 DOWN/UP，自动把屏幕坐标按 WebView 缩放换算成网页坐标），能点中普通链接、网页自定义按钮、**iframe 里的按钮**、视频网站里不可聚焦的 `div` 播放按钮/点击层，也能点中视频播放器的原生播放/全屏按钮；如果指针下面是输入框 / 文本域 / 可编辑区域，会直接弹出青橙TV的原生输入对话框（内置全键盘 + 离线语音）。
 - **全屏与顶栏**：视频进入全屏时指针自动隐藏，退出全屏后恢复到原位置；**v1.1.3 起指针可进入顶栏操作按钮**（指针在网页顶部继续按 ↑，进入顶栏后方向键高亮按钮、确认键点击）；或按返回键退出。
 - **弹窗内点击（v1.1.4）**：弹窗是独立窗口，网页区的 `mouseCursor` 位于其下方点不到；v1.1.4 新增 `DialogCursor`，在每个弹窗外层叠加自己的 44dp 箭头光标（默认隐藏，弹窗显示且虚拟鼠标激活时出现）。方向键移动光标、确认键按光标位置命中的按钮/条目执行点击；隐私说明等长内容在光标到达内容上下边缘时自动滚动；长按方向键连发并逐渐加速；返回键关闭弹窗。扫码遥控、设置、隐私说明、输入对话框、历史记录等弹窗都可直接用虚拟鼠标操作（物理鼠标照常点击）。
@@ -245,6 +251,29 @@
    - 新增 `QCTVApp extends Application` 全局 `UncaughtExceptionHandler`：未捕获异常时向 SharedPreferences `qctv_crash_guard` 写入 `recover_home=true`、`last_crash_time`、`recent_crash_count`，用 `AlarmManager.set` 约 600ms（连续 ≥4 次退避 2s）安排 `PendingIntent.getActivity(MainActivity)`（`NEW_TASK|CLEAR_TASK|NO_ANIMATION|EXCLUDE_FROM_RECENTS`）后结束进程；`MainActivity.onCreate` 读取 `consumeCrashRecovery()`，若为 true 则强制加载首页、跳过启动扫码弹窗并 Toast「上次页面异常，已自动返回首页」。注：Android 10+ 的后台启动限制可能拦截自动拉起（Android 12 模拟器日志 `Abort background activity starts`），此时下次手动打开应用仍会走恢复标记回首页；Android TV 9 等旧系统不受此限制，可自动拉起。
    - `onShowCustomView`/`cleanupCustomView`/`exitFullscreen`/`onHideCustomView`、`onBackPressed`、各弹窗入口及 `submitInput`/`openUrlSmart`/`setEngine`/`goHome`/`showErrorPage`/`clearBrowsingData`/`enterWebZone`/`handleRemoteCommand`/`remoteNav`/`remoteOk`/顶栏按钮等全部增加 `webView` 判空与 finishing/destroyed 守卫；`buildHomeStateJson` 版本号改为 `1.1.5`。
 7. **版本号**：`versionCode 6→7`、`versionName 1.1.4→1.1.5`。
+
+### 3.13 v1.1.6 更新：视频结束自动连播、弹窗 / 子窗口独立滚动
+
+1. **视频结束自动连播（`tvnav.js` v1.8）**：
+   - 在 `document` 捕获阶段监听 `<video>` 的 `ended` 事件（兼容动态插入与 iframe 同源页面），记录当前地址、video 元素与 src，延迟约 1.6 秒后查找并点击下一个；最多尝试 3 次（间隔 1.4 秒），成功后 6 秒内防重复触发（`autoNextBusyUntil`）。
+   - **查找顺序（尽量兼容所有视频平台）**：
+     1. **央视网专项**：`#playlist_sj li.cur` / `#playlist_sj2 li.cur` / `[id*=playlist] li.cur` 等播放列表当前项的下一个兄弟项里的 `.text a[href]`（只接受真实链接，过滤 `javascript:` / `#`，并限制在播放列表容器内，避免误点页面 tab 的 `li.cur`）；
+     2. **平台已知「下一集」控件**：YouTube `.ytp-next-button`、B 站 `.bpx-player-ctrl-next` / `.bilibili-player-video-btn-next` / `.squirtle-video-next`、西瓜 `.xgplayer-playswitch-next`、腾讯 / 爱奇艺 / 优酷 / 芒果等播放器类名，以及 `[data-testid*=next]`、`[data-e2e=arrow-right]`、`next-episode` / `next-video` / `next-btn` 等，允许透明隐藏控件（只检查可点击与尺寸，不要求可见文本）；
+     3. **通用选集列表当前项**：`li.cur / current / active / playing / selected`、`aria-current`、`aria-selected` 等，跳过 tab 导航、分页等无关区域，找下一个列表项的链接或可点击项；
+     4. **标题 / 列表集数解析**：识别 `第N集 / 第N期 / 第N话 / 第N回 / 第N部`、中文数字、`EP / Episode / No.` 等，当前集数记为 N，从列表/页面中查找 N+1；
+     5. **文字 / aria-label / title 匹配**：「下一集 / 下一期 / 下一话 / 下集 / 下一个视频 / 下一首 / Next episode / Next video / Next up」等，按距离播放器由近到远打分；
+     6. **信息流站点**（抖音 / TikTok / 快手 / 小红书 / 微博）：无「下一集」按钮时模拟 `ArrowDown` 切到下一条。
+   - **避免跳两集**：`autoNextStillValid` 在点击前检查 URL 未变、同一个 `<video>` 仍在且 src 未变、该 video 未在播放、页面无其他 video 正在播放；若网站自身的连播脚本已把 src 换掉或开始播放下一个，则本次放弃。点击 `_blank` 链接时改为当前窗口打开。
+   - **自动续播**：点击前写 `sessionStorage.qctvAutoNext` 时间戳；新页面注入 `tvnav.js` 时读取 20 秒内的时间戳并删除，延迟 450ms 启动 `waitAutoPlayAfterNext()`（最长 12 秒，轮询到 video 暂停且 `readyState>=1` 时执行静默播放并尝试点击播放器附近的播放按钮）；同页 SPA 切换同样触发。成功时 Toast「已自动播放下一个」。
+   - 可在网页控制台调用 `QCTV.autoNextNow()` 手动触发、`QCTV.setAutoNext(false)` 关闭本页自动连播；`QCTV.diag()` 增加 `an / anc / anf / anm / anr` 诊断字段。
+2. **弹窗 / 子窗口独立滚动（两处协同）**：
+   - `tvnav.js` 新增 ES5 滚动模块：`isScrollableEl / canScrollEl / popupAncestor / pickTopElementAt / scrollInDoc`，对外暴露 `QCTV.scrollAt(x,y,dx,dy)`（优先滚动指针下方最近的可滚动子容器 / 弹窗，其次同源 iframe 递归，找不到内部滚动容器才滚主页面；指针在弹窗内但无内部滚动容器或已滚到边界时返回 `3` 消费事件，不带动背景）与 `QCTV.scrollInner(x,y,dx,dy)`（只滚内部容器，未命中返回 `0`）；`canScrollUpAt()` 先看内部容器再回退主页面；`diag()` 增加 `sc / scm`。
+   - `MainActivity.dispatchGenericMotionEvent` 对鼠标滚轮（`ACTION_SCROLL` + `SOURCE_MOUSE`）调用新增的 `handleMouseWheel(ev)`：把屏幕坐标换算为网页 CSS 坐标，按 Android 轴定义把 `AXIS_VSCROLL / AXIS_HSCROLL` 转为 `dx / dy`，交给 `QCTV.scrollAt` 并消费事件（首页、错误页、加载中与非 http 页面不处理）。
+   - 虚拟鼠标边缘滚动路径 `requestCursorScroll` 先调 `QCTV.scrollAt`，命中内部容器或弹窗边界消费时不再走整页触摸滑动；手机遥控 `remoteSwipe` 先按虚拟光标位置（无光标用屏幕中心）调 `QCTV.scrollInner`，命中则跳过触摸滑动，否则执行原有真实触摸滑动。
+3. **模拟器实测（Android 12，release APK）**：
+   - 自动连播：平台按钮模式（`.ytp-next-button`）、文字按钮模式（「下一集」）、选集列表模式（`li.cur` 下一项）、集数模式（标题第 1 集 → 列表第 2 集）均在 `ended` 后约 1.6 秒点击下一集，第二页加载并自动续播成功；禁用下一集模式不误点不跳转。央视真实路径模拟（页面包含前置 tab 的 `li.cur` 干扰、`#playlist_sj li.cur`、`.text a[href]`）约 2 秒跳到下一节目页并自动播放，未误点 tab。
+   - 弹窗滚动：脚本测试中弹窗内滚动只改变弹窗 `scrollTop`、底层页面 `scrollY` 不变；弹窗固定头部边界返回消费不滚背景，背景区域滚动仅滚主页面；真实 `ACTION_SCROLL` 鼠标注入（`SOURCE_MOUSE`，屏幕坐标 1863,710）向下滚弹窗 160、向上回到 0，在背景坐标 200,700 滚动仅页面 `scrollY=160`；手机遥控 `swipe down/up` 仅弹窗滚动；虚拟鼠标移到弹窗内容区按方向键触发边缘滚动，弹窗滚动到边界且底层页面不动（`diag sc=13 scm=at:3`）。
+4. **版本号**：`versionCode 7→8`、`versionName 1.1.5→1.1.6`；`MainActivity` 首页状态 `version` 与 `PrivacyDialog` 版本行同步为 `1.1.6`。
 
 ---
 
@@ -539,6 +568,9 @@ $env:JAVA_TOOL_OPTIONS="-Duser.language=en -Duser.country=US"
 | **v1.1.5 WebView 渲染进程崩溃原地恢复（模拟器实测）** | `adb root` 后 `kill -9` WebView 渲染进程（PID 7739），日志显示 `Renderer process (7739) crash detected`；约 1.5 秒后新渲染进程 7861 启动，**应用主进程 7695 与 MainActivity 均保持前台不退出**，Toast「网页内核异常，已自动恢复」，首页重新渲染正常（截图 `_work/v115_renderer_recover_toast.png`、`_work/v115_renderer_recovered.png`） | ✔ |
 | **v1.1.5 全局未捕获异常兜底（debug 自测）** | 临时在 debug 包注入 `qctv_test_crash` 抛出 `RuntimeException`：自定义 `UncaughtExceptionHandler` 执行，`qctv_crash_guard` 写入 `recover_home=true`、AlarmManager 闹钟已安排；Android 12 模拟器因后台启动限制（`Abort background activity starts`）拦截自动拉起，进程回到桌面；该限制在 Android TV 9 等旧系统不存在，且下次手动打开会由 `consumeCrashRecovery` 强制回首页并提示。临时触发代码已从源码删除 | ✔（Android 12+ 自动拉起受系统限制，代码注释已注明） |
 | **v1.1.5 APK / 合规复验** | release 构建成功，`dist/青橙TV-v1.1.5.apk` 572,238 字节；`aapt2 dump badging`：`com.qianyu.qingchengtv` `versionCode=7` `versionName=1.1.5`，权限仅 `INTERNET` + `RECORD_AUDIO`，`minSdk 23` / `targetSdk 34`，leanback 入口正常；`apksigner verify -v`：V1=true、V2=true，证书 SHA-256 `6ad55ff4…b073` 与旧版一致（可覆盖安装）；SHA-256 `061d4894…52c6`、MD5 `7d7021c9…6b1c`；模拟器 `adb install -r` 覆盖安装启动正常；`_work/v115_renderer_recovered.png` 等为最终包实测截图 | ✔ |
+| **v1.1.6 视频结束自动连播（模拟器 release 实测）** | 本地测试页 `_work/v116_test/auto-next.html` + `page2.html`（2 秒 MP4）：① 平台按钮模式 `.ytp-next-button`、② 文字按钮「下一集」、③ 选集列表 `li.cur` 下一项、④ 标题「第 1 集」→ 列表第 2 集 四种模式均在 `video1_ended` 后约 1.6 秒点击并跳到 page2，带标记加载后自动续播成功，第二页 diag `anr=1`；⑤ 禁用下一集按钮模式不点击、不跳转；⑥ 央视真实路径模拟（本地 HTTP 代理，页面含前置 tab 的 `li.cur` 干扰、`#playlist_sj li.cur` 与 `.text a[href]`）：`cctv_video_ended` 后约 2 秒跳到下一页、未触发误点 tab，第二页自动播放成功，diag `anr=1` | ✔ |
+| **v1.1.6 弹窗 / 子窗口独立滚动（模拟器 release 实测）** | ① 脚本滚动 `scroll-test.html`：`r1=1`（仅弹窗滚动 160，页面 0）、`r2=1`、`r3=1`、`r4=3`（弹窗固定头部边界消费，页面 0）、`r5=2`（背景区滚动仅页面 180，弹窗不变）、`cs0=0/cs1=1`；② 真实鼠标滚轮注入（`ACTION_SCROLL` + `SOURCE_MOUSE`，屏幕坐标 1863,710）：向下一格弹窗 `scrollTop=160`、页面 0，向上一格回 0，背景坐标 200,700 向下一格仅页面 `scrollY=160`、弹窗不变；③ 手机遥控 `swipe down/up`：仅弹窗 `scrollTop` 160→0，页面不变，`diag sc=7 scm=in:1`；④ 虚拟鼠标移到弹窗内容区按方向键触发边缘滚动：仅弹窗 `scrollTop` 190→650，页面不变，最终 `diag sc=13 scm=at:3` | ✔ |
+| **v1.1.6 APK / 合规复验** | release 构建成功，`dist/青橙TV-v1.1.6.apk` 581,641 字节；`aapt2 dump badging`：`com.qianyu.qingchengtv` `versionCode=8` `versionName=1.1.6`，权限仅 `INTERNET` + `RECORD_AUDIO`，`minSdk 23` / `targetSdk 34`，leanback 入口正常；`apksigner verify -v`：V1=true、V2=true，证书 SHA-256 `6ad55ff4…b073` 与旧版一致（可覆盖安装）；SHA-256 `e9ab3b48…1efd3`、MD5 `020e173c…282a`；模拟器 `adb install -r` 覆盖安装并复测通过；`node --check app/src/main/assets/tvnav.js` 语法检查通过 | ✔ |
 
 **不在本次可验证范围（需真实设备/外网）**
 
@@ -558,16 +590,21 @@ $env:JAVA_TOOL_OPTIONS="-Duser.language=en -Duser.country=US"
 3. **网页兼容性**：`tvnav.js` 采用通用选择器 + 位置打分，对极少数使用 Canvas/自定义渲染的页面（如部分网页游戏）焦点框无法逐项聚焦；v1.1.1 起没有真实鼠标时会在网页区域自动切换为**虚拟鼠标**，可用方向键把指针移到任意按钮/播放器控件上按确定点击（也可用鼠标或手机遥控点击）。v1.1.2 起 TV 版固定使用 Windows Chrome 桌面 UA + 1600 宽电脑版布局（不再提供手机模式切换）；极少数在电视浏览器上强制要求 App 打开或检测电视设备的网站可能仍受限，这属于站点策略。
 4. **局域网遥控**：需要手机与电视同一局域网且未开启 AP 隔离；v1.1.5 起**固定首选端口 39285、无口令**，只要电视 IP 不变（且 39285 未被其它程序占用）重启应用后地址仍然有效，支持多台手机同时连接；无口令面向可信家庭局域网，请勿在公共 Wi-Fi 使用；手机扫码页说明也必须保留“流量只在局域网内传输”。
 5. **网页视频全屏**：虚拟指针可直接点网页自带的播放/全屏按钮；电视遥控器或手机遥控的「全屏」走“真实 Enter 触发临时全屏按钮”的手势路径，标准 `requestFullscreen` 被拒时会自动回退 `webkitEnterFullscreen`。若某站点播放器完全不使用标准全屏 API，会 Toast 提示，可点播放器自带的放大按钮或用网页内最大化观看。个别网站限制了站外播放（Referer/DRM/会员）属于站点自身策略。
-6. **虚拟鼠标**：自动模式仅在「没有真正在用的物理鼠标且不在首页」时出现；电视自带“幽灵鼠标输入设备”不再误判（电视上必须真的收到鼠标移动事件才切回焦点框）；若极个别电视仍不出现，去菜单或手机遥控页把「虚拟鼠标」切成「始终开启」即可强制显示；插上 USB 鼠标并移动后会自动切回焦点框导航；指针位置不跨页面记忆（换页后回到屏幕正中）；边缘滑动每次约滑 1/4 屏，按住方向键可连发；移动步长和速度按屏幕短边自适应，1080p 电视约每步 42 像素。**弹窗内虚拟鼠标（v1.1.4）**：弹窗出现且虚拟鼠标激活时，弹窗内叠加独立箭头（默认位于弹窗左上附近），方向键移动、长按连发加速、确认键按光标位置点击控件/列表项；光标到达内部列表上下边缘继续同方向可滚动。若某弹窗当前不需要虚拟鼠标（例如开了「始终开启」但想只用焦点框），仍可用方向键正常聚焦按钮、确认键触发默认焦点；物理鼠标与触摸在任何弹窗下都保持原生点击。
-7. **老电视系统 WebView 内核限制（实机发现）**：用户 TCL 电视系统 WebView 内核是 `Android 9 / Chromium 66`（2018 年），即使 App 把 UA 改成 Windows Chrome/124，实际 JS 引擎仍是 66，不能解析 `?.`、`??` 等较新语法。v1.1.2 已对**央视网**做专项兼容（页面 JS 走 iPad UA + 旧原生 HLS 播放器，避开依赖 MSE/WASM 的现代 H5E 播放器），模拟器实测可正常播放；v1.1.5 新增 WebView 渲染进程崩溃原地恢复与全局异常兜底，但**最终效果仍以 TCL 电视真机安装 v1.1.5 为准**（电视旧遥控端口/ADB 已不可用，本轮未做电视真机复测）。其它 2025 年的视频网站桌面版脚本/播放器若在 Chromium 66 上初始化失败，仍属于旧内核/站点策略限制（DRM、验证码、强制 App 打开等浏览器无法绕过）；可尝试用 `diag` 查看具体报错。
-8. **签名**：当前使用本机 debug keystore 签名。若后续要发布到应用市场或需要长期升级，请换成自己保管的正式 keystore 重新签名（更换签名后旧版本无法覆盖安装，需先卸载）。
-9. **闪退自动拉起限制**：`QCTVApp` 全局未捕获异常兜底会尝试通过 AlarmManager 自动拉起首页，但 Android 10+ 系统限制后台启动 Activity 时可能被拦截；被拦截时应用会退出，下次手动打开自动回首页并提示「上次页面异常，已自动返回首页」。WebView 渲染进程单独崩溃时不依赖后台启动，已能在原地重建并恢复当前页（模拟器实测）。
-10. **`_work/` 目录**：仅开发期本机测试用（本地测试站、调试脚本、原始截图、视频诊断页），不参与 APK 构建，可整体删除。
+6. **虚拟鼠标**：自动模式仅在「没有真正在用的物理鼠标且不在首页」时出现；电视自带“幽灵鼠标输入设备”不再误判（电视上必须真的收到鼠标移动事件才切回焦点框）；若极个别电视仍不出现，去菜单或手机遥控页把「虚拟鼠标」切成「始终开启」即可强制显示；插上 USB 鼠标并移动后会自动切回焦点框导航；指针位置不跨页面记忆（换页后回到屏幕正中）；边缘滑动每次约滑 1/4 屏，按住方向键可连发；移动步长和速度按屏幕短边自适应，1080p 电视约每步 42 像素。**弹窗内虚拟鼠标（v1.1.4）**：弹窗出现且虚拟鼠标激活时，弹窗内叠加独立箭头（默认位于弹窗左上附近），方向键移动、长按连发加速、确认键按光标位置点击控件/列表项；光标到达内部列表上下边缘继续同方向可滚动。**弹窗 / 子窗口独立滚动（v1.1.6）**：真实鼠标滚轮、虚拟鼠标边缘滚动与手机遥控滑动优先滚动指针下方的可滚动子容器 / 弹窗（含同源 iframe），边界处不带动底层页面。若某弹窗当前不需要虚拟鼠标（例如开了「始终开启」但想只用焦点框），仍可用方向键正常聚焦按钮、确认键触发默认焦点；物理鼠标与触摸在任何弹窗下都保持原生点击。
+7. **视频自动连播（v1.1.6）**：自动连播依赖页面存在可点击的「下一集 / 下一期 / 下一个视频」控件、可识别的选集列表或标题集数，或平台标准控件；网站自身已连播时不会重复跳转。若站点使用纯 Canvas 绘制播放器、把下一集藏在较长菜单里、需要会员/登录，或使用与标准 DOM 不同的自定义控件，可能无法自动点击；可在播放页用 `QCTV.autoNextNow()` 手动触发，或在 `QCTV.diag()` 查看 `an/anc/anf/anm/anr` 字段排查。信息流站点（抖音 / TikTok / 快手 / 小红书 / 微博）在找不到下一集按钮时模拟方向键切换，实际效果以站点当前页面结构为准。
+8. **老电视系统 WebView 内核限制（实机发现）**：用户 TCL 电视系统 WebView 内核是 `Android 9 / Chromium 66`（2018 年），即使 App 把 UA 改成 Windows Chrome/124，实际 JS 引擎仍是 66，不能解析 `?.`、`??` 等较新语法。v1.1.2 已对**央视网**做专项兼容（页面 JS 走 iPad UA + 旧原生 HLS 播放器，避开依赖 MSE/WASM 的现代 H5E 播放器），模拟器实测可正常播放；v1.1.5 新增 WebView 渲染进程崩溃原地恢复与全局异常兜底，v1.1.6 新增自动连播与弹窗独立滚动，但**最终效果仍以 TCL 电视真机安装 v1.1.6 为准**（电视旧遥控端口/ADB 已不可用，本轮未做电视真机复测）。其它 2025 年的视频网站桌面版脚本/播放器若在 Chromium 66 上初始化失败，仍属于旧内核/站点策略限制（DRM、验证码、强制 App 打开等浏览器无法绕过）；可尝试用 `diag` 查看具体报错。
+9. **签名**：当前使用本机 debug keystore 签名。若后续要发布到应用市场或需要长期升级，请换成自己保管的正式 keystore 重新签名（更换签名后旧版本无法覆盖安装，需先卸载）。
+10. **闪退自动拉起限制**：`QCTVApp` 全局未捕获异常兜底会尝试通过 AlarmManager 自动拉起首页，但 Android 10+ 系统限制后台启动 Activity 时可能被拦截；被拦截时应用会退出，下次手动打开自动回首页并提示「上次页面异常，已自动返回首页」。WebView 渲染进程单独崩溃时不依赖后台启动，已能在原地重建并恢复当前页（模拟器实测）。
+11. **`_work/` 目录**：仅开发期本机测试用（本地测试站、调试脚本、原始截图、视频诊断页），不参与 APK 构建，可整体删除。
 
 ---
 
 ## 11. 版本记录
 
+- **v1.1.6（2026-12-22）**
+  - **视频播放结束自动连播**：`tvnav.js` 升级 v1.8，监听 `<video>` 的 `ended` 事件，按央视网播放列表 → 各平台下一集控件（YouTube / B 站 / 西瓜 / 腾讯 / 爱奇艺 / 优酷 / 芒果等）→ 通用选集列表当前项 → 标题/列表集数 N→N+1 → 「下一集 / Next episode」文字按钮 → 信息流模拟方向键的顺序查找并点击；点击前写 `sessionStorage.qctvAutoNext`，新页面自动续播并 Toast「已自动播放下一个」；校验同一视频未变化、页面无其他视频正在播放，避免网站自带连播时重复跳集；支持 `QCTV.autoNextNow()` 手动触发与 `QCTV.setAutoNext(false)` 关闭。
+  - **弹窗 / 子窗口独立滚动**：新增 `QCTV.scrollAt / scrollInner` 与滚动容器识别（含弹窗、同源 iframe），弹窗内滚到边界消费事件不带动背景；`MainActivity` 处理真实鼠标 `ACTION_SCROLL`（`SOURCE_MOUSE`）滚轮并换算网页坐标；虚拟鼠标边缘滚动与手机遥控滑动优先滚动指针下的内部容器，未命中再回退整页滑动；`QCTV.diag()` 新增 `sc / scm / an / anc / anf / anm / anr`。
+  - **实测与文档**：模拟器 release 实测平台按钮、文字按钮、选集列表、集数匹配与央视播放列表（含 tab 干扰）自动跳转并续播，禁用按钮不误跳；脚本滚动、真实滚轮注入、手机遥控滑动与虚拟鼠标边缘滚动均仅滚动弹窗且不带动背景；release 581,641 字节（SHA-256/MD5 见 §1，V1+V2 签名，证书与旧版一致可覆盖安装，versionCode 8）。
 - **v1.1.5（2026-12-22）**
   - **手机扫码遥控固定端口、无口令、多手机永久连接**：取消每次启动随机口令与 403 失效页，首选固定端口 39285（被占用顺延 39286–39304）；只要电视 IP 不变，重启应用后地址仍有效；按来源 IP 25 秒活跃窗口统计在线手机，支持多台手机同时连接并同时遥控；扫码弹窗只对打开后新出现的手机自动关闭，已连接手机不会误关。
   - **清理界面提示语**：删除手机遥控页功能键旁小字与滑动板长文案、页脚合规标语、首页页脚与历史弹窗的“纯本地/无推送/无广告/不上传/不统计/不追踪”等提示，语音与权限拒绝文案同步清理；保留扫码弹窗局域网说明与隐私合规说明（更新为 v1.1.5 无口令条款）。

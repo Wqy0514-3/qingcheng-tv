@@ -1164,7 +1164,7 @@ public class MainActivity extends Activity {
         Json.put(o, "desktop", true);
         Json.put(o, "remoteOn", remote != null && remote.isRunning());
         Json.put(o, "remoteAddr", remote != null && remote.addr() != null ? remote.addr() : "");
-        Json.put(o, "version", "1.1.5");
+        Json.put(o, "version", "1.1.6");
         return o.toString();
     }
 
@@ -1845,11 +1845,49 @@ public class MainActivity extends Activity {
                         physicalMouseConnected = true;
                         if (changed && !destroyed) updateCursorMode(false);
                     }
+                } else if (act == MotionEvent.ACTION_SCROLL
+                        && (src & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE) {
+                    // 真实鼠标滚轮：交给页面按鼠标所在位置滚动，弹窗/子窗口优先滚自身
+                    if (handleMouseWheel(ev)) return true;
                 }
             } catch (Throwable ignored) {
             }
         }
         return super.dispatchGenericMotionEvent(ev);
+    }
+
+    /** 真实鼠标滚轮：把光标位置和滚动方向交给页面 QCTV.scrollAt，弹窗/子窗口可独立滚动 */
+    private boolean handleMouseWheel(MotionEvent ev) {
+        if (ev == null || destroyed || webView == null) return false;
+        if (webView.getVisibility() != View.VISIBLE || pageLoading) return false;
+        if (!isHttp(currentUrl) || isHomeUrl(currentUrl) || currentUrl.startsWith(ERROR_BASE)
+                || "无法打开网页".equals(currentTitle)) return false;
+        float vScroll = ev.getAxisValue(MotionEvent.AXIS_VSCROLL);
+        float hScroll = ev.getAxisValue(MotionEvent.AXIS_HSCROLL);
+        if (Math.abs(vScroll) < 0.001f && Math.abs(hScroll) < 0.001f) return false;
+        int[] loc = new int[2];
+        try {
+            webView.getLocationOnScreen(loc);
+        } catch (Throwable ignored) {
+        }
+        // getRawX/Y 是屏幕坐标；换算到网页区坐标后再除以缩放得到 CSS 像素
+        float wx = ev.getRawX() - loc[0];
+        float wy = ev.getRawY() - loc[1];
+        if (wx < 1f || wy < 1f || wx > webView.getWidth() - 1f || wy > webView.getHeight() - 1f) return false;
+        float s = webScale();
+        if (s <= 0.05f) s = 1f;
+        // Android AXIS_VSCROLL：+1 向上、-1 向下；AXIS_HSCROLL：+1 向右、-1 向左
+        float dx = hScroll * 160f;
+        float dy = -vScroll * 160f;
+        final float cssX = wx / s;
+        final float cssY = wy / s;
+        try {
+            String js = "window.QCTV&&QCTV.scrollAt?QCTV.scrollAt(" + cssX + "," + cssY + "," + dx + "," + dy + "):'0'";
+            webView.evaluateJavascript(js, null);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     /** 检测到的带鼠标能力的输入设备摘要（只显示在本机设置/局域网遥控状态里，便于排查电视遥控器误判） */
@@ -2236,11 +2274,31 @@ public class MainActivity extends Activity {
         else if (dir == 2) requestCursorScroll(-1, 0);
     }
 
-    private void requestCursorScroll(int sx, int sy) {
+    private void requestCursorScroll(final int sx, final int sy) {
         long now = SystemClock.uptimeMillis();
         if (now - lastCursorScroll < 230) return;
         lastCursorScroll = now;
-        swipeScroll(sx, sy);
+        if (webView == null) return;
+        int w = webView.getWidth(), h = webView.getHeight();
+        if (w <= 0 || h <= 0) return;
+        // v1.1.6：先按鼠标坐标在页面里滚（命中弹窗/子窗口内部滚动容器时只滚它，不带动底层页面）；
+        // 页面没有可用的脚本滚动容器时再回退到原来的模拟触摸滑动。
+        final float s = webScale();
+        final float cssX = clampf(cursorX, 1f, Math.max(1f, w - 1f)) / (s > 0.05f ? s : 1f);
+        final float cssY = clampf(cursorY, 1f, Math.max(1f, h - 1f)) / (s > 0.05f ? s : 1f);
+        final float dx = sx * 240f;
+        final float dy = sy * 190f;
+        try {
+            String js = "window.QCTV&&QCTV.scrollAt?QCTV.scrollAt(" + cssX + "," + cssY + "," + dx + "," + dy + "):'0'";
+            webView.evaluateJavascript(js, v -> {
+                if (destroyed || webView == null) return;
+                String r = jsonToStr(v);
+                if ("1".equals(r) || "2".equals(r) || "3".equals(r)) return;
+                if (cursorMode) swipeScroll(sx, sy);
+            });
+        } catch (Throwable ignored) {
+            if (cursorMode) swipeScroll(sx, sy);
+        }
     }
 
     /** 在网页上模拟一次真实的触摸滑动（对普通页面、内部滚动容器、iframe 都有效，不会误触发点击） */
@@ -2321,6 +2379,38 @@ public class MainActivity extends Activity {
         }
         // v1.1.4：动画更平缓（220ms）并拉开间隔，减小甩动惯性，避免手机滑动板一拖就飞快滚动
         swipeBusyUntil = now + 330;
+        final float fx = fromX, fy = fromY, tx = toX, ty = toY;
+        // v1.1.6：指针在弹窗/子窗口内时，手机滑动板也只滚该弹窗/子窗口，不带动底层页面
+        boolean canTryInner = !pageLoading && isHttp(currentUrl) && !isHomeUrl(currentUrl)
+                && !currentUrl.startsWith(ERROR_BASE) && !"无法打开网页".equals(currentTitle);
+        if (!canTryInner) {
+            performRemoteSwipeTouch(fx, fy, tx, ty);
+            return;
+        }
+        int probeX = (cursorMode && cursorPositioned) ? Math.round(clampf(cursorX, 1f, w - 1f)) : Math.round(w * 0.5f);
+        int probeY = (cursorMode && cursorPositioned && cursorY >= 0f) ? Math.round(clampf(cursorY, 1f, h - 1f)) : Math.round(h * 0.5f);
+        float s = webScale();
+        if (s <= 0.05f) s = 1f;
+        float dx = "left".equals(dir) ? -240f : ("right".equals(dir) ? 240f : 0f);
+        float dy = "up".equals(dir) ? -200f : ("down".equals(dir) ? 200f : 0f);
+        final float cssX = probeX / s;
+        final float cssY = probeY / s;
+        try {
+            String js = "window.QCTV&&QCTV.scrollInner?QCTV.scrollInner(" + cssX + "," + cssY + "," + dx + "," + dy + "):'0'";
+            webView.evaluateJavascript(js, v -> {
+                if (destroyed || webView == null) return;
+                String r = jsonToStr(v);
+                if ("1".equals(r) || "3".equals(r)) return;
+                performRemoteSwipeTouch(fx, fy, tx, ty);
+            });
+        } catch (Throwable ignored) {
+            performRemoteSwipeTouch(fx, fy, tx, ty);
+        }
+    }
+
+    /** 手机遥控滑动：在网页上发送真实触摸滑动（弹窗内部已由脚本滚动时不走这里） */
+    private void performRemoteSwipeTouch(final float fromX, final float fromY, final float toX, final float toY) {
+        if (webView == null || destroyed) return;
         if (toolbarHoverView != null) setToolbarHover(null);
         if (!webView.hasFocus() && focusZone != ZONE_TOP) webView.requestFocus();
         final long downTime = SystemClock.uptimeMillis();

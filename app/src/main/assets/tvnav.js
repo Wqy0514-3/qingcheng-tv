@@ -1,8 +1,9 @@
 /*
- * 青橙TV 网页注入脚本（v1.7）：
+ * 青橙TV 网页注入脚本（v1.8）：
  *   - 电视遥控器方向键空间导航（焦点框）——用于首页和连接了物理鼠标的网页
  *   - 虚拟鼠标模式辅助：悬停事件模拟 QCTV.hover / 坐标滚动判断 QCTV.canScrollUp / 输入框点击桥接
- *   - 视频控制 + 失败提示 + 播放诊断 QCTV.diag()
+ *   - 独立滚动 QCTV.scrollAt：鼠标所在弹窗/子窗口优先滚自身，不带动底层页面
+ *   - 视频控制 + 播放结束自动连播下一个（兼容通用播放器与常见视频平台） + 播放诊断 QCTV.diag()
  * 在 onPageFinished 时由宿主注入；只用 ES5 语法，兼容老旧 Android WebView。
  */
 (function () {
@@ -229,23 +230,205 @@
     return (window.pageYOffset || (document.documentElement ? document.documentElement.scrollTop : 0) || 0) > 24;
   }
 
-  /** 判断某坐标（CSS 像素）所在的元素或其祖先滚动容器是否还能向上滚动（虚拟鼠标在顶部边缘按「上」时用） */
-  function canScrollUpAt(x, y) {
-    if (canScrollUp()) { return true; }
+  // ---------- 弹窗 / 子窗口独立滚动 ----------
+  function isScrollStyle(el, axis) {
     try {
-      var el = (typeof x === 'number' && typeof y === 'number' && isFinite(x) && isFinite(y)) ? document.elementFromPoint(x, y) : null;
+      var s = window.getComputedStyle(el);
+      var ov = axis === 'y' ? s.overflowY : s.overflowX;
+      return /(auto|scroll|overlay)/.test(String(ov || ''));
+    } catch (e) { return false; }
+  }
+
+  function isScrollableEl(el, axis) {
+    if (!el || el === document.body || el === document.documentElement) { return false; }
+    if (!isScrollStyle(el, axis)) { return false; }
+    try {
+      if (axis === 'y') { return el.scrollHeight > el.clientHeight + 2; }
+      return el.scrollWidth > el.clientWidth + 2;
+    } catch (e) { return false; }
+  }
+
+  function canScrollEl(el, axis, delta) {
+    if (!isScrollableEl(el, axis)) { return false; }
+    if (axis === 'y') {
+      if (delta > 0) { return el.scrollTop + el.clientHeight < el.scrollHeight - 1; }
+      if (delta < 0) { return el.scrollTop > 1; }
+    } else {
+      if (delta > 0) { return el.scrollLeft + el.clientWidth < el.scrollWidth - 1; }
+      if (delta < 0) { return el.scrollLeft > 1; }
+    }
+    return false;
+  }
+
+  function popupAncestor(el) {
+    try {
+      var n = el;
       var guard = 0;
-      while (el && el !== document.documentElement && el !== document.body && guard < 40) {
-        if (el.scrollTop > 2) { return true; }
-        try {
-          if (el.contentDocument && el.contentDocument.documentElement && el.contentDocument.documentElement.scrollTop > 2) { return true; }
-        } catch (e2) {}
-        el = el.parentElement;
+      while (n && n !== document.body && n !== document.documentElement && guard < 50) {
+        var role = String((n.getAttribute && n.getAttribute('role')) || '').toLowerCase();
+        var cls = String(n.className || '') + ' ' + String(n.id || '');
+        var fixed = false;
+        try { fixed = window.getComputedStyle(n).position === 'fixed'; } catch (e1) {}
+        if (role === 'dialog' || role === 'alertdialog' || role === 'menu' || role === 'listbox' ||
+            /(modal|dialog|popup|popover|dropdown|drawer|popup-window|layer-window|弹窗|弹层|对话框)/i.test(cls) ||
+            (fixed && /(layer|overlay|mask|window|panel|box)/i.test(cls))) {
+          return n;
+        }
+        n = n.parentElement;
+        guard++;
+      }
+    } catch (e2) {}
+    return null;
+  }
+
+  function fireWheel(el, x, y, dx, dy) {
+    if (!el || typeof el.dispatchEvent !== 'function') { return false; }
+    try {
+      var ev;
+      if (typeof window.WheelEvent === 'function') {
+        ev = new WheelEvent('wheel', {
+          view: window, bubbles: true, cancelable: true,
+          deltaX: dx, deltaY: dy, deltaMode: 0, clientX: x, clientY: y
+        });
+      } else {
+        ev = document.createEvent('WheelEvent');
+        ev.initWheelEvent('wheel', true, true, window, dx, dy, 0, 0, 0, x, y, false, false, false, false);
+      }
+      el.dispatchEvent(ev);
+      return !!ev.defaultPrevented;
+    } catch (e) { return false; }
+  }
+
+  function pickTopElementAt(doc, x, y) {
+    try {
+      if (doc.elementsFromPoint) {
+        var stack = doc.elementsFromPoint(x, y);
+        for (var i = 0; i < stack.length; i++) {
+          var c = stack[i];
+          if (c && c.getAttribute && c.getAttribute('data-qctv')) { continue; }
+          return c;
+        }
+      }
+      if (doc.elementFromPoint) { return doc.elementFromPoint(x, y); }
+    } catch (e) {}
+    return null;
+  }
+
+  function scrollInDoc(doc, win, x, y, dx, dy, onlyInner, depth) {
+    if (!doc || !win || depth > 2) { return '0'; }
+    var el = pickTopElementAt(doc, x, y);
+    if (!el) { return '0'; }
+    var tag = String(el.tagName || '').toUpperCase();
+    if (tag === 'IFRAME' && depth < 2) {
+      try {
+        var idoc = el.contentDocument;
+        var iwin = el.contentWindow;
+        if (idoc && iwin) {
+          var ir = el.getBoundingClientRect();
+          var sub = scrollInDoc(idoc, iwin, x - ir.left, y - ir.top, dx, dy, onlyInner, depth + 1);
+          if (sub === '1' || sub === '2' || sub === '3') { return '1'; }
+        }
+      } catch (eIf) {}
+      if (onlyInner) { return '0'; }
+    }
+    var pop = popupAncestor(el);
+    var node = el;
+    var guard = 0;
+    var anyScrollable = false;
+    var scrolledEl = null;
+    while (node && node !== doc.body && node !== doc.documentElement && guard < 60) {
+      var useX = Math.abs(dx) >= Math.abs(dy) && dx !== 0;
+      var useY = !useX && dy !== 0;
+      var sy = useY && isScrollableEl(node, 'y');
+      var sx = useX && isScrollableEl(node, 'x');
+      if (sy || sx) {
+        anyScrollable = true;
+        if (useX && sx && canScrollEl(node, 'x', dx)) { scrolledEl = node; break; }
+        if (useY && sy && canScrollEl(node, 'y', dy)) { scrolledEl = node; break; }
+      }
+      node = node.parentElement;
+      guard++;
+    }
+    if (scrolledEl) {
+      var beforeTop = scrolledEl.scrollTop;
+      var beforeLeft = scrolledEl.scrollLeft;
+      if (fireWheel(el, x, y, dx, dy)) { return '1'; }
+      if (Math.abs(scrolledEl.scrollTop - beforeTop) > 0.5 || Math.abs(scrolledEl.scrollLeft - beforeLeft) > 0.5) { return '1'; }
+      try {
+        if (dy !== 0) { scrolledEl.scrollTop += dy; }
+        if (dx !== 0) { scrolledEl.scrollLeft += dx; }
+      } catch (e3) {}
+      return '1';
+    }
+    if (pop) {
+      fireWheel(el, x, y, dx, dy);
+      return '3';
+    }
+    if (anyScrollable) {
+      return '3';
+    }
+    if (onlyInner) { return '0'; }
+    var beforeY = win.pageYOffset || (doc.documentElement ? doc.documentElement.scrollTop : 0) || 0;
+    var beforeX = win.pageXOffset || (doc.documentElement ? doc.documentElement.scrollLeft : 0) || 0;
+    if (fireWheel(el, x, y, dx, dy)) { return '2'; }
+    var afterY = win.pageYOffset || (doc.documentElement ? doc.documentElement.scrollTop : 0) || 0;
+    var afterX = win.pageXOffset || (doc.documentElement ? doc.documentElement.scrollLeft : 0) || 0;
+    if (Math.abs(afterY - beforeY) > 0.5 || Math.abs(afterX - beforeX) > 0.5) { return '2'; }
+    try { win.scrollBy(dx, dy); } catch (e4) {}
+    return '2';
+  }
+
+  function findPointerScrollable(x, y) {
+    try {
+      var el = pickTopElementAt(document, x, y);
+      var node = el;
+      var guard = 0;
+      while (node && node !== document.body && node !== document.documentElement && guard < 60) {
+        if (isScrollableEl(node, 'y') || isScrollableEl(node, 'x')) { return node; }
+        node = node.parentElement;
         guard++;
       }
     } catch (e) {}
-    return false;
+    return null;
   }
+
+  /** 判断某坐标（CSS 像素）所在的弹窗/子容器是否还能向上滚动（虚拟鼠标在顶部边缘按「上」时用） */
+  function canScrollUpAt(x, y) {
+    try {
+      if (typeof x === 'number' && typeof y === 'number' && isFinite(x) && isFinite(y)) {
+        var inner = findPointerScrollable(x, y);
+        if (inner) {
+          if (isScrollableEl(inner, 'y')) { return inner.scrollTop > 2; }
+          if (isScrollableEl(inner, 'x')) { return false; }
+        }
+        var el = pickTopElementAt(document, x, y);
+        if (el && popupAncestor(el)) { return false; }
+      }
+    } catch (e) {}
+    return canScrollUp();
+  }
+
+  /** 按坐标滚动：优先滚鼠标下方的弹窗/子窗口，找不到内部滚动容器时才滚主页面。
+   *  返回 '1'=滚动了内部容器，'3'=在弹窗/内部容器内已到边界（消费掉，不带动底层页面），
+   *       '2'=滚动了主页面，'0'=未处理。*/
+  Q.scrollAt = function (x, y, dx, dy) {
+    var ddx = Number(dx) || 0;
+    var ddy = Number(dy) || 0;
+    if (!ddx && !ddy) { return '0'; }
+    var r = scrollInDoc(document, window, Number(x) || 0, Number(y) || 0, ddx, ddy, false, 0);
+    if (r !== '0') { scrollCount++; scrollLastMode = 'at:' + r; }
+    return r;
+  };
+
+  /** 只滚动鼠标下方的弹窗/子窗口内部容器；不在内部容器/弹窗内时返回 '0'，交由宿主做触摸滑动 */
+  Q.scrollInner = function (x, y, dx, dy) {
+    var ddx = Number(dx) || 0;
+    var ddy = Number(dy) || 0;
+    if (!ddx && !ddy) { return '0'; }
+    var r = scrollInDoc(document, window, Number(x) || 0, Number(y) || 0, ddx, ddy, true, 0);
+    if (r !== '0') { scrollCount++; scrollLastMode = 'in:' + r; }
+    return r;
+  };
 
   function scrollPage(delta) {
     window.scrollBy(0, delta);
@@ -610,6 +793,653 @@
 
   Q.hasVideo = function () { return findVideo() ? '1' : '0'; };
 
+  // ---------- 视频播放结束自动连播下一个（通用播放器 + 主流视频平台适配） ----------
+  var autoNextOn = true;
+  var autoNextTimer = null;
+  var autoNextBusyUntil = 0;
+  var autoNextCount = 0;
+  var autoNextFailCount = 0;
+  var autoNextLastMode = '';
+  var autoNextLastAt = 0;
+  var autoNextPending = null;
+  var autoNextResumeTimer = null;
+  var autoNextResumed = '';
+  var scrollCount = 0;
+  var scrollLastMode = '';
+
+  function hostIs(re) {
+    try { return re.test(String(location.hostname || '').toLowerCase()); } catch (e) { return false; }
+  }
+
+  function absUrl(href) {
+    try { return new URL(href, location.href).href; } catch (e) { return String(href || ''); }
+  }
+
+  function elDisabled(el) {
+    if (!el) { return true; }
+    try {
+      if (el.disabled) { return true; }
+      if (el.getAttribute && (el.getAttribute('aria-disabled') === 'true' || el.getAttribute('data-disabled') === 'true')) { return true; }
+      var cls = String(el.className || '');
+      if (/(^|\s)(disabled|is-disabled|btn-disabled)(\s|$)/i.test(cls)) { return true; }
+    } catch (e) {}
+    return false;
+  }
+
+  function elUsable(el, allowTransparent) {
+    if (!el || elDisabled(el)) { return false; }
+    if (!el.getBoundingClientRect) { return false; }
+    if (el.getAttribute && el.getAttribute('data-qctv')) { return false; }
+    var tag = String(el.tagName || '').toUpperCase();
+    if (tag === 'HTML' || tag === 'BODY' || tag === 'SCRIPT' || tag === 'STYLE') { return false; }
+    if (el.getAttribute && el.getAttribute('aria-hidden') === 'true') { return false; }
+    var r;
+    try { r = el.getBoundingClientRect(); } catch (e1) { return false; }
+    if (r.width < 3 || r.height < 3) { return false; }
+    var s;
+    try { s = window.getComputedStyle(el); } catch (e2) { s = null; }
+    if (s) {
+      if (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse') { return false; }
+      var op = parseFloat(s.opacity);
+      if (!isNaN(op) && op < 0.05 && !allowTransparent) { return false; }
+      if (s.pointerEvents === 'none' && !allowTransparent) { return false; }
+    }
+    return true;
+  }
+
+  function closestTag(el, tagNames, maxUp) {
+    var n = el, guard = 0;
+    var set = {};
+    for (var i = 0; i < tagNames.length; i++) { set[tagNames[i]] = true; }
+    while (n && n !== document.body && n !== document.documentElement && guard <= (maxUp || 6)) {
+      if (set[String(n.tagName || '').toUpperCase()]) { return n; }
+      n = n.parentElement;
+      guard++;
+    }
+    return null;
+  }
+
+  function nearestClickable(el) {
+    return closestTag(el, ['A', 'BUTTON', 'INPUT', 'SUMMARY'], 5) || el;
+  }
+
+  function clickElement(el) {
+    if (!el) { return false; }
+    var tag = String(el.tagName || '').toUpperCase();
+    try {
+      if (tag === 'A' && el.getAttribute && el.getAttribute('target') === '_blank') {
+        el.setAttribute('target', '_self');
+      }
+    } catch (e0) {}
+    try {
+      if (tag === 'A' || tag === 'BUTTON' || tag === 'INPUT' || tag === 'SUMMARY') {
+        el.click();
+        return true;
+      }
+    } catch (e1) {}
+    var r;
+    try { r = el.getBoundingClientRect(); } catch (e2) {}
+    var x = r ? Math.round(r.left + r.width / 2) : 0;
+    var y = r ? Math.round(r.top + r.height / 2) : 0;
+    fireMouse(el, 'mouseover', x, y, true);
+    fireMouse(el, 'mousemove', x, y, true);
+    fireMouse(el, 'mousedown', x, y, true);
+    fireMouse(el, 'mouseup', x, y, true);
+    fireMouse(el, 'click', x, y, true);
+    return true;
+  }
+
+  function markAutoNextNav() {
+    try { window.sessionStorage.setItem('qctvAutoNext', String(new Date().getTime())); } catch (e) {}
+  }
+
+  function findFirstUsable(selectors, allowTransparent) {
+    for (var i = 0; i < selectors.length; i++) {
+      var nodes;
+      try { nodes = document.querySelectorAll(selectors[i]); } catch (e) { continue; }
+      for (var j = 0; j < nodes.length && j < 8; j++) {
+        if (elUsable(nodes[j], allowTransparent)) { return nodes[j]; }
+      }
+    }
+    return null;
+  }
+
+  function videoRect() {
+    var v = findVideo();
+    if (!v) { return null; }
+    try { return v.getBoundingClientRect(); } catch (e) { return null; }
+  }
+
+  function rectDistanceToVideo(r) {
+    var vr = videoRect();
+    if (!vr || !r) { return 600; }
+    var dx = 0, dy = 0;
+    if (r.right < vr.left) { dx = vr.left - r.right; }
+    else if (r.left > vr.right) { dx = r.left - vr.right; }
+    if (r.bottom < vr.top) { dy = vr.top - r.bottom; }
+    else if (r.top > vr.bottom) { dy = r.top - vr.bottom; }
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function playerAncestors() {
+    var v = findVideo();
+    var list = [];
+    var n = v;
+    var guard = 0;
+    while (n && n !== document.body && guard < 6) {
+      list.push(n);
+      n = n.parentElement;
+      guard++;
+      if (list.length >= 5) { break; }
+    }
+    return list;
+  }
+
+  function nearPlayer(el) {
+    var list = playerAncestors();
+    var n = el;
+    var guard = 0;
+    while (n && n !== document.body && guard < 8) {
+      for (var i = 0; i < list.length; i++) {
+        if (n === list[i]) { return true; }
+      }
+      n = n.parentElement;
+      guard++;
+    }
+    return false;
+  }
+
+  // 央视网节目单：li.cur 的下一兄弟 li 中的 .text a（与央视官方播放器 nextUl 逻辑一致）
+  function isRealHref(el) {
+    if (!el) { return false; }
+    var tag = String(el.tagName || '').toUpperCase();
+    if (tag !== 'A') { return true; }
+    var raw = '';
+    try { raw = String(el.getAttribute('href') || '').trim(); } catch (e) {}
+    if (!raw) { return false; }
+    if (raw.charAt(0) === '#' || /^javascript:/i.test(raw)) { return false; }
+    return true;
+  }
+
+  function findCctvNext() {
+    var curList = [];
+    try {
+      curList = document.querySelectorAll('#playlist_sj li.cur, #playlist_sj2 li.cur, [id*="playlist"] li.cur, [class*="playlist"] li.cur, [class*="videolist"] li.cur, .md_liebiao li.cur');
+    } catch (e) { curList = []; }
+    for (var i = 0; i < curList.length; i++) {
+      var cur = curList[i];
+      try {
+        if (!elUsable(cur, true)) { continue; }
+        var sib = cur.nextElementSibling;
+        var guard = 0;
+        while (sib && guard < 4) {
+          var a = null;
+          try { a = sib.querySelector('.text a[href], a[href], button, [role="button"]'); } catch (e1) {}
+          if (a && isRealHref(a) && elUsable(a, true)) { return a; }
+          sib = sib.nextElementSibling;
+          guard++;
+        }
+      } catch (e2) {}
+    }
+    return null;
+  }
+
+  var PLATFORM_NEXT_SELECTORS = [
+    '.ytp-next-button',
+    '.bpx-player-ctrl-next',
+    '.bilibili-player-video-btn-next',
+    '.squirtle-video-next',
+    '.xgplayer-playswitch-next',
+    '.xgplayer-controls .xgplayer-playswitch-next',
+    '.txp_btn_next',
+    '.txpcontrol_next',
+    '.iqp-btn-next',
+    '.qy-player-next',
+    '.ykp-next',
+    '.h5player-next',
+    '.mgtv-btn-next',
+    '.prism-next-button',
+    '[data-testid="next-button"]',
+    '[data-testid="next-episode"]',
+    '[data-testid="next-video"]',
+    '[data-e2e="arrow-right"]',
+    '[data-e2e="video-next"]',
+    '[class*="next-episode"]',
+    '[class*="nextEpisode"]',
+    '[class*="next-video"]',
+    '[class*="nextVideo"]',
+    '[class*="next-btn"]',
+    '[class*="nextBtn"]',
+    '[class*="btn-next"]',
+    '.player-next',
+    '[aria-label*="下一集"]',
+    '[title*="下一集"]',
+    '[aria-label*="下一期"]',
+    '[title*="下一期"]',
+    '[aria-label*="下一个"]',
+    '[title*="下一个"]'
+  ];
+
+  var NEXT_BAD_RE = /(上一|前一|previous|prev\b|自动连播|自动播放|连播|循环|重播|回放|重新播放|从头|弹幕|倍速|清晰度|下一集预告|预告|花絮|片花|精彩片段|广告|关闭|取消|返回|首页|上一页|下一页|next\s*page|first|last)/i;
+  var NEXT_STRONG_RE = /(下一集|下一期|下一话|下一回|下一部|下一个视频|下一视频|下一首|下一曲|下集|next\s*episode|next\s*video|next\s*up|watch\s*next|play\s*next)/i;
+  var NEXT_WEAK_RE = /^(下一|下一条|next|next\s*»|next\s*>)$/i;
+
+  function labelOf(el) {
+    var parts = [];
+    try { parts.push(el.getAttribute('aria-label') || ''); } catch (e1) {}
+    try { parts.push(el.getAttribute('title') || ''); } catch (e2) {}
+    try { parts.push(el.getAttribute('data-title') || ''); } catch (e3) {}
+    var txt = '';
+    try { txt = String(el.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e4) {}
+    if (txt.length > 0 && txt.length <= 40) { parts.push(txt); }
+    return parts.join(' ').trim();
+  }
+
+  function findLabelNext() {
+    var nodes;
+    try {
+      nodes = document.querySelectorAll('button, a, [role="button"], [role="link"], [aria-label], [title], [class*="next"], [id*="next"], [data-testid*="next"], [data-e2e*="next"]');
+    } catch (e) { return null; }
+    var cands = [];
+    var max = Math.min(nodes.length, 900);
+    for (var i = 0; i < max; i++) {
+      var el = nodes[i];
+      if (!el || (el.getAttribute && (el.getAttribute('data-qctv') || el.getAttribute('aria-hidden') === 'true'))) { continue; }
+      var label = labelOf(el);
+      var cls = String(el.className || '') + ' ' + String(el.id || '') + ' ' +
+        String(el.getAttribute ? (el.getAttribute('data-testid') || el.getAttribute('data-e2e') || '') : '');
+      var clsNext = /(next[-_]?(episode|video|btn|button|item|play)|btn[-_]?next|nextBtn|next-video|nextEpisode)/i.test(cls);
+      if (!label && !clsNext) { continue; }
+      if (label && NEXT_BAD_RE.test(label)) { continue; }
+      if (/下一页|next\s*page/i.test(label)) { continue; }
+      var strong = label && NEXT_STRONG_RE.test(label);
+      var weak = label && NEXT_WEAK_RE.test(label);
+      if (!strong && !weak && !clsNext) { continue; }
+      if (!elUsable(el, !!clsNext)) { continue; }
+      var score = 0;
+      if (strong) { score += 14; }
+      if (weak) { score += 6; }
+      if (clsNext) { score += 5; }
+      if (nearPlayer(el)) { score += 10; }
+      var r;
+      try { r = el.getBoundingClientRect(); } catch (e3) { continue; }
+      var d = rectDistanceToVideo(r);
+      if (d < 260) { score += 7; }
+      else if (d < 520) { score += 3; }
+      var tag = String(el.tagName || '').toUpperCase();
+      if (tag === 'BUTTON' || tag === 'A') { score += 2; }
+      if (r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth) { score += 3; }
+      cands.push({ el: el, score: score });
+    }
+    if (!cands.length) { return null; }
+    cands.sort(function (a, b) { return b.score - a.score; });
+    if (cands[0].score < 10) { return null; }
+    return cands[0].el;
+  }
+
+  var CN_DIGIT = { '零': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+  function cnToNum(s) {
+    if (!s) { return 0; }
+    if (/^\d+$/.test(s)) { return parseInt(s, 10); }
+    var total = 0, num = 0;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === '百') { total += (num || 1) * 100; num = 0; }
+      else if (ch === '十') { total += (num || 1) * 10; num = 0; }
+      else if (CN_DIGIT[ch] !== undefined) { num = CN_DIGIT[ch]; }
+      else { return 0; }
+    }
+    return total + num;
+  }
+
+  function parseEpisodeNumber(text) {
+    var t = String(text || '').replace(/\s+/g, ' ');
+    if (!t) { return 0; }
+    var m = t.match(/第\s*([0-9]{1,4}|[零一二两三四五六七八九十百]{1,6})\s*[集期话回部]/);
+    if (m) {
+      var n1 = cnToNum(m[1]);
+      if (n1 > 0) { return n1; }
+    }
+    m = t.match(/(?:EP|Episode|Ep\.?|No\.?)\s*[-_.]?\s*(\d{1,4})/i);
+    if (m) { return parseInt(m[1], 10); }
+    return 0;
+  }
+
+  function pageTitleText() {
+    var parts = [];
+    try { parts.push(document.title || ''); } catch (e1) {}
+    var hs;
+    try { hs = document.querySelectorAll('h1, h2, h3, [class*="video-title"], [class*="videoTitle"], [class*="program-title"]'); } catch (e2) { hs = []; }
+    for (var i = 0; i < hs.length && i < 12; i++) {
+      var tx = String(hs[i].textContent || '').replace(/\s+/g, ' ').trim();
+      if (tx && tx.length <= 120) { parts.push(tx); }
+    }
+    return parts.join(' ');
+  }
+
+  function findCurrentItemNext() {
+    var curNodes;
+    try {
+      curNodes = document.querySelectorAll('li.cur, li.current, li.active, li.playing, li.selected, [role="option"][aria-selected="true"], [aria-current="true"], [aria-current="page"]');
+    } catch (e) { return null; }
+    var best = null, bestScore = 0;
+    var max = Math.min(curNodes.length, 40);
+    for (var i = 0; i < max; i++) {
+      var cur = curNodes[i];
+      if (!cur) { continue; }
+      var item = cur;
+      var tag = String(item.tagName || '').toUpperCase();
+      if (tag !== 'LI' && tag !== 'OPTION') {
+        var li = closestTag(cur, ['LI', 'OPTION'], 3);
+        if (!li) { continue; }
+        item = li;
+      }
+      var parent = item.parentElement;
+      if (!parent) { continue; }
+      var siblings = parent.children;
+      if (!siblings || siblings.length < 2) { continue; }
+      var next = item.nextElementSibling;
+      var guard = 0;
+      var nextClick = null;
+      while (next && guard < 4) {
+        try {
+          var a = next.querySelector('a[href], button, [role="button"], [role="option"]');
+          if (a && elUsable(a, false)) { nextClick = nearestClickable(a); break; }
+          if (elUsable(next, false) && /^(A|BUTTON|LI|DIV)$/i.test(String(next.tagName || ''))) {
+            if (next.tagName === 'LI' && !next.querySelector('a,button,[role="button"]')) {
+              // li with click listener: allow only if it has onclick/role or short text
+              if ((next.getAttribute('onclick') || next.getAttribute('role')) && elUsable(next, false)) { nextClick = next; break; }
+            } else { nextClick = nearestClickable(next); break; }
+          }
+        } catch (e1) {}
+        next = next.nextElementSibling;
+        guard++;
+      }
+      if (!nextClick) { continue; }
+      var nextTxt = labelOf(nextClick) || String(next.textContent || '').replace(/\s+/g, ' ').trim();
+      if (nextTxt && NEXT_BAD_RE.test(nextTxt)) { continue; }
+      var pCls = String(parent.className || '') + ' ' + String(parent.id || '') + ' ' +
+        String((parent.parentElement && (parent.parentElement.className || '')) || '');
+      if (/(tabnav|tab-nav|tabs|pagination|pager|breadcrumb|navbar|menu)/i.test(pCls) &&
+          !/(playlist|episode|series|program|videolist|选集|剧集|节目单)/i.test(pCls)) { continue; }
+      var score = 0;
+      if (/(playlist|episode|series|program|选集|剧集|节目单|list)/i.test(pCls)) { score += 12; }
+      var curTxt = String(item.textContent || '').replace(/\s+/g, ' ').trim();
+      var epLike = 0;
+      var sibCount = Math.min(siblings.length, 40);
+      for (var k = 0; k < sibCount; k++) {
+        if (parseEpisodeNumber(String(siblings[k].textContent || '')) > 0) { epLike++; }
+      }
+      if (epLike >= 2) { score += 12; }
+      if (parseEpisodeNumber(curTxt) > 0) { score += 4; }
+      if (parseEpisodeNumber(nextTxt) > 0) { score += 4; }
+      var rr;
+      try { rr = item.getBoundingClientRect(); } catch (e2) { rr = null; }
+      if (rr) {
+        var d = rectDistanceToVideo(rr);
+        if (d < 300) { score += 7; }
+        else if (d < 650) { score += 3; }
+      }
+      if (score >= 12 && score > bestScore) { bestScore = score; best = nextClick; }
+    }
+    return best;
+  }
+
+  function findEpisodeNumberNext() {
+    var curEp = parseEpisodeNumber(pageTitleText());
+    if (!curEp) {
+      var cur = findFirstUsable(['li.cur', 'li.current', 'li.active', 'li.playing', '[aria-current="true"]'], false);
+      if (cur) { curEp = parseEpisodeNumber(String(cur.textContent || '')); }
+    }
+    if (!curEp || curEp < 1) { return null; }
+    var target = curEp + 1;
+    var nodes;
+    try { nodes = document.querySelectorAll('a, button, [role="button"], li, [class*="episode"] div, [class*="playlist"] div'); } catch (e) { return null; }
+    var best = null, bestScore = 0;
+    var max = Math.min(nodes.length, 900);
+    for (var i = 0; i < max; i++) {
+      var el = nodes[i];
+      if (!el) { continue; }
+      var tag = String(el.tagName || '').toUpperCase();
+      var txt = labelOf(el);
+      if (!txt) {
+        try { txt = String(el.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e1) { txt = ''; }
+      }
+      if (!txt || txt.length > 90) { continue; }
+      if (NEXT_BAD_RE.test(txt)) { continue; }
+      var ep = parseEpisodeNumber(txt);
+      if (ep !== target) { continue; }
+      var clickEl = tag === 'LI' ? (nearestClickable(el.querySelector('a[href], button, [role="button"]') || el)) : nearestClickable(el);
+      if (!clickEl || !elUsable(clickEl, false)) { continue; }
+      var r;
+      try { r = clickEl.getBoundingClientRect(); } catch (e2) { continue; }
+      var score = 0;
+      var d = rectDistanceToVideo(r);
+      if (d < 300) { score += 8; }
+      else if (d < 700) { score += 4; }
+      if (tag === 'A' || tag === 'BUTTON') { score += 3; }
+      if (elUsable(clickEl, false)) { score += 3; }
+      if (score > bestScore) { bestScore = score; best = clickEl; }
+    }
+    if (best && bestScore >= 6) { return best; }
+    return null;
+  }
+
+  function isFeedSite() {
+    return hostIs(/(^|\.)(douyin\.com|iesdouyin\.com|tiktok\.com|kuaishou\.com|gifshow\.com|xiaohongshu\.com|weibo\.com|weibo\.cn)$/);
+  }
+
+  function sendArrowDown() {
+    var target = document.activeElement || document.body || document.documentElement;
+    if (!target) { return false; }
+    try {
+      var ev;
+      if (typeof window.KeyboardEvent === 'function') {
+        ev = new KeyboardEvent('keydown', { key: 'ArrowDown', code: 'ArrowDown', keyCode: 40, which: 40, bubbles: true, cancelable: true, view: window });
+      } else {
+        ev = document.createEvent('KeyboardEvent');
+        ev.initKeyboardEvent('keydown', true, true, window, 'ArrowDown', 0);
+      }
+      try { Object.defineProperty(ev, 'keyCode', { get: function () { return 40; } }); } catch (e0) {}
+      try { Object.defineProperty(ev, 'which', { get: function () { return 40; } }); } catch (e1) {}
+      target.dispatchEvent(ev);
+      try { (document.body || document.documentElement).dispatchEvent(ev); } catch (e2) {}
+      return true;
+    } catch (e3) { return false; }
+  }
+
+  function findNextAction() {
+    var host = '';
+    try { host = String(location.hostname || '').toLowerCase(); } catch (e) {}
+    var cctv = host === 'cctv.com' || /\.cctv\.com$/.test(host) || host === 'cctv.cn' || /\.cctv\.cn$/.test(host) ||
+      host === 'cctv.com.cn' || /\.cctv\.com\.cn$/.test(host) || host === 'cntv.cn' || /\.cntv\.cn$/.test(host);
+    if (cctv) {
+      var ce = findCctvNext();
+      if (ce) { return { el: ce, mode: 'cctv-list' }; }
+    }
+    var pe = findFirstUsable(PLATFORM_NEXT_SELECTORS, true);
+    if (pe) { return { el: pe, mode: 'platform' }; }
+    var listEl = findCurrentItemNext();
+    if (listEl) { return { el: listEl, mode: 'playlist' }; }
+    var epEl = findEpisodeNumberNext();
+    if (epEl) { return { el: epEl, mode: 'episode-num' }; }
+    var labEl = findLabelNext();
+    if (labEl) { return { el: labEl, mode: 'label' }; }
+    if (isFeedSite()) { return { feed: true, mode: 'feed-arrow' }; }
+    return null;
+  }
+
+  function autoNextStillValid(p) {
+    if (!autoNextOn || !p) { return false; }
+    try {
+      if (location.href !== p.url) { return false; }
+    } catch (e0) { return false; }
+    try {
+      if (p.video && document.contains(p.video)) {
+        var nowSrc = String(p.video.currentSrc || p.video.src || '');
+        if (nowSrc !== p.src) { return false; }
+        if (!p.video.paused) { return false; }
+      } else if (p.video) {
+        return false;
+      }
+      var vs = document.querySelectorAll('video');
+      for (var i = 0; i < vs.length; i++) {
+        var v = vs[i];
+        if (!v.paused && !v.ended && v.readyState > 1) { return false; }
+      }
+    } catch (e1) { return false; }
+    return true;
+  }
+
+  function trySilentPlay(v) {
+    if (!v) { return; }
+    try {
+      var pr = v.play();
+      if (pr && typeof pr.catch === 'function') { pr.catch(function () {}); }
+    } catch (e) {}
+  }
+
+  function findPlayButtonNearPlayer() {
+    var sels = [
+      '.ytp-large-play-button', '.bpx-player-ctrl-play', '.bilibili-player-video-btn-start',
+      '.vjs-big-play-button', '.xgplayer-start', '.prism-big-play-btn',
+      '.iqp-btn-play', '.txp_play_btn', '.ykp-btn-play', '.mgtv-play-btn',
+      '.play-button', '.play-btn', '[class*="big-play"]', '[aria-label*="播放"]'
+    ];
+    for (var i = 0; i < sels.length; i++) {
+      var nodes;
+      try { nodes = document.querySelectorAll(sels[i]); } catch (e) { continue; }
+      for (var j = 0; j < nodes.length && j < 6; j++) {
+        var el = nodes[j];
+        if (!elUsable(el, true)) { continue; }
+        var r;
+        try { r = el.getBoundingClientRect(); } catch (e1) { continue; }
+        if (nearPlayer(el) || rectDistanceToVideo(r) < 320) { return el; }
+      }
+    }
+    return null;
+  }
+
+  function waitAutoPlayAfterNext() {
+    var start = new Date().getTime();
+    function tick() {
+      if (new Date().getTime() - start > 12000) { autoNextResumeTimer = null; return; }
+      var v = findVideo();
+      if (v && !v.paused && !v.ended && v.readyState > 1) { autoNextResumeTimer = null; return; }
+      if (v && v.paused && !v.ended && v.readyState >= 1 && !v.loop) {
+        trySilentPlay(v);
+        var btn = findPlayButtonNearPlayer();
+        if (btn) { try { clickElement(btn); } catch (e0) {} }
+        trySilentPlay(v);
+      }
+      autoNextResumeTimer = window.setTimeout(tick, 500);
+    }
+    tick();
+  }
+
+  function startAutoNextResumeIfNeeded() {
+    var ts = 0;
+    try {
+      var raw = window.sessionStorage.getItem('qctvAutoNext');
+      if (raw) { ts = parseInt(raw, 10) || 0; window.sessionStorage.removeItem('qctvAutoNext'); }
+    } catch (e) { ts = 0; }
+    var now = new Date().getTime();
+    if (ts > 0 && now - ts >= 0 && now - ts < 20000) {
+      autoNextResumed = '1';
+      window.setTimeout(function () { waitAutoPlayAfterNext(); }, 450);
+    }
+  }
+
+  function runAutoNextAttempt(p) {
+    autoNextTimer = null;
+    if (!p || autoNextPending !== p) { return; }
+    if (!autoNextStillValid(p)) { autoNextPending = null; return; }
+    var now = new Date().getTime();
+    if (now < autoNextBusyUntil) { return; }
+    var action = findNextAction();
+    if (action) {
+      autoNextPending = null;
+      autoNextBusyUntil = now + 6000;
+      markAutoNextNav();
+      var ok = false;
+      if (action.feed) { ok = sendArrowDown(); }
+      else if (action.el && action.el.tagName) { ok = clickElement(action.el); }
+      else if (action.el && action.el.nodeType) {
+        // 文本级跳转（例如直接拿到 href 链接）
+        try { ok = clickElement(nearestClickable(action.el)); } catch (e0) { ok = false; }
+      }
+      if (ok) {
+        autoNextCount++;
+        autoNextLastMode = action.mode || 'click';
+        autoNextLastAt = now;
+        notifyToast('已自动播放下一个');
+        window.setTimeout(waitAutoPlayAfterNext, 600);
+        try {
+          window.setTimeout(function () {
+            try { window.sessionStorage.removeItem('qctvAutoNext'); } catch (e1) {}
+          }, 12000);
+        } catch (e2) {}
+      }
+      return;
+    }
+    p.attempts++;
+    if (p.attempts < 3) {
+      autoNextTimer = window.setTimeout(function () { runAutoNextAttempt(p); }, 1400);
+    } else {
+      autoNextFailCount++;
+      autoNextLastMode = 'none';
+      autoNextLastAt = now;
+      autoNextPending = null;
+    }
+  }
+
+  function handleEndedVideo(v) {
+    if (!autoNextOn) { return; }
+    var now = new Date().getTime();
+    if (now < autoNextBusyUntil) { return; }
+    if (!v || v.loop) { return; }
+    if (autoNextPending && autoNextPending.url === location.href) { return; }
+    autoNextPending = {
+      url: location.href,
+      at: now,
+      attempts: 0,
+      video: v,
+      src: String(v.currentSrc || v.src || '')
+    };
+    if (autoNextTimer) { window.clearTimeout(autoNextTimer); }
+    var p = autoNextPending;
+    autoNextTimer = window.setTimeout(function () { runAutoNextAttempt(p); }, 1600);
+  }
+
+  /** 手动立刻触发一次自动连播（调试/手机遥控 diag 命令用） */
+  Q.autoNextNow = function () {
+    var action = findNextAction();
+    if (!action) { autoNextLastMode = 'none'; autoNextLastAt = new Date().getTime(); return 'none'; }
+    markAutoNextNav();
+    var ok = false;
+    if (action.feed) { ok = sendArrowDown(); }
+    else if (action.el) { ok = clickElement(action.el); }
+    if (ok) {
+      autoNextCount++;
+      autoNextLastMode = action.mode || 'click';
+      autoNextLastAt = new Date().getTime();
+      autoNextBusyUntil = autoNextLastAt + 6000;
+      notifyToast('已自动播放下一个');
+      return action.mode || 'ok';
+    }
+    return 'none';
+  };
+
+  /** 开关自动连播（'0' / 0 / false 关闭） */
+  Q.setAutoNext = function (on) {
+    autoNextOn = !(on === 0 || on === '0' || on === false || on === 'false');
+    if (!autoNextOn) {
+      if (autoNextTimer) { window.clearTimeout(autoNextTimer); autoNextTimer = null; }
+      autoNextPending = null;
+    }
+    return autoNextOn ? '1' : '0';
+  };
+
   document.addEventListener('play', function (e) {
     var t = e.target;
     if (t && (t.tagName || '').toUpperCase() === 'VIDEO') { activeVideo = t; scheduleReport(); }
@@ -618,7 +1448,13 @@
     var t = e.target;
     if (t && (t.tagName || '').toUpperCase() === 'VIDEO') { scheduleReport(); }
   }, true);
-  document.addEventListener('ended', function () { scheduleReport(); }, true);
+  document.addEventListener('ended', function (e) {
+    scheduleReport();
+    var t = e && e.target;
+    if (t && (t.tagName || '').toUpperCase() === 'VIDEO') {
+      try { handleEndedVideo(t); } catch (e0) {}
+    }
+  }, true);
   document.addEventListener('loadedmetadata', function () { scheduleReport(); }, true);
   document.addEventListener('fullscreenchange', function () { scheduleReport(); });
   document.addEventListener('webkitfullscreenchange', function () { scheduleReport(); });
@@ -632,6 +1468,7 @@
 
   window.setInterval(function () { reportMedia(false); }, 3000);
   window.setTimeout(function () { reportMedia(true); }, 500);
+  try { startAutoNextResumeIfNeeded(); } catch (eStart) {}
 
   // ---------- 遥控器确认键 ----------
   // 宿主不再用 evaluateJavascript 调 QCTV.ok()，而是向 WebView 派发真实的 Enter 按键事件。
@@ -695,8 +1532,15 @@
   });
 
   Q.diag = function () {
-    var o = { ver: '1.7', cur: cursorMode ? '1' : '0' };
+    var o = { ver: '1.8', cur: cursorMode ? '1' : '0' };
     try {
+      o.an = autoNextOn ? '1' : '0';
+      o.anc = autoNextCount;
+      o.anf = autoNextFailCount;
+      o.anm = autoNextLastMode;
+      o.anr = autoNextResumed;
+      o.sc = scrollCount;
+      o.scm = scrollLastMode;
       var probe = document.createElement('video');
       o.hls = probe.canPlayType('application/vnd.apple.mpegurl') || '';
       o.mse = (window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E, mp4a.40.2"')) ? '1' : '0';
@@ -723,5 +1567,5 @@
     try { return JSON.stringify(o); } catch (e4) { return ''; }
   };
 
-  Q.version = '1.7';
+  Q.version = '1.8';
 })();
