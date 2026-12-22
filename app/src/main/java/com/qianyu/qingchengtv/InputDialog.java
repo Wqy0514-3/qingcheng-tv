@@ -51,9 +51,11 @@ public final class InputDialog {
     private final TextView listen;
     private final TextView tip;
     private final TextView btnVoice;
+    private final TextView btnFill;
     private final int mode;
     private final OnSubmit onSubmit;
     private final OnVoice onVoice;
+    private String hintLabel = "";
     /** 对话框关闭时回调（由 Activity 设置：取消语音、恢复焦点） */
     public Runnable onDismiss;
 
@@ -72,18 +74,21 @@ public final class InputDialog {
         TextView engine = root.findViewById(R.id.inputEngine);
         TextView btnCancel = root.findViewById(R.id.btnInputCancel);
         TextView btnOk = root.findViewById(R.id.btnInputOk);
+        btnFill = root.findViewById(R.id.btnInputFill);
         LinearLayout keyboard = root.findViewById(R.id.keyboardContainer);
 
         if (mode == MODE_WEB_INPUT) {
             title.setText("输入内容");
             btnOk.setText("填入并提交");
-            engine.setText("网页输入框");
-            tip.setText("按 ↓ 进入屏幕键盘输入；确认后自动填入网页输入框并提交");
+            btnFill.setVisibility(View.VISIBLE);
+            engine.setText("网页输入框 · 支持手机输入中文");
+            tip.setText("按 ↓ 用屏幕键盘；按确认键调出系统输入法；也可以直接用手机遥控打字\n「仅填入」不提交，方便填写登录/注册等有多个输入框的表单");
         } else {
             title.setText("输入网址或搜索内容");
             btnOk.setText("前往");
+            btnFill.setVisibility(View.GONE);
             engine.setText("当前搜索源：" + engineLabel);
-            tip.setText("按 ↓ 进入屏幕键盘输入；网址将直接打开，其余内容用当前搜索源搜索");
+            tip.setText("按 ↓ 进入屏幕键盘输入；网址将直接打开，其余内容用当前搜索源搜索\n也可以用手机遥控打字（支持中文）");
         }
 
         buildKeyboard(keyboard);
@@ -118,6 +123,7 @@ public final class InputDialog {
         });
         btnCancel.setOnClickListener(v -> dismiss());
         btnOk.setOnClickListener(v -> doSubmit());
+        btnFill.setOnClickListener(v -> submitWith(false));
     }
 
     public static InputDialog show(Activity act, int mode, String initial, String hint, String engineLabel,
@@ -133,6 +139,7 @@ public final class InputDialog {
                     | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
         final InputDialog obj = new InputDialog(act, d, root, mode, engineLabel, onVoice, onSubmit);
+        obj.hintLabel = hint == null ? "" : hint;
         obj.edit.setHint(hint == null || hint.isEmpty()
                 ? (mode == MODE_WEB_INPUT ? "输入要填入的内容" : "输入网址或搜索关键词")
                 : hint);
@@ -171,6 +178,7 @@ public final class InputDialog {
                 key.setTextColor(act.getColorStateList(R.color.key_text));
                 key.setBackgroundResource(R.drawable.bg_key);
                 key.setFocusable(true);
+                key.setFocusableInTouchMode(true);
                 key.setClickable(true);
                 key.setSingleLine(true);
                 key.setIncludeFontPadding(false);
@@ -290,14 +298,39 @@ public final class InputDialog {
     }
 
     public void doSubmit() {
-        String t = edit.getText().toString().trim();
-        if (t.isEmpty()) {
+        submitWith(mode == MODE_WEB_INPUT);
+    }
+
+    /** submit=true：填入并提交（网页输入框）/ 打开（地址栏）；false：只填入不提交 */
+    private void submitWith(boolean submit) {
+        String t = edit.getText().toString();
+        if (t.trim().isEmpty()) {
             edit.requestFocus();
             return;
         }
         hideIme();
         dialog.dismiss();
-        if (onSubmit != null) onSubmit.onSubmit(t, mode == MODE_WEB_INPUT);
+        if (onSubmit != null) onSubmit.onSubmit(t, submit);
+    }
+
+    /** 由手机遥控 / 外部程序直接填入并提交（无需先显示软键盘） */
+    public void submitExternal(String text, boolean submit) {
+        if (!dialog.isShowing()) return;
+        setText(text == null ? "" : text);
+        if (getText().trim().isEmpty()) {
+            dismiss();
+            return;
+        }
+        submitWith(mode == MODE_WEB_INPUT && submit);
+    }
+
+    public boolean isWebInput() {
+        return mode == MODE_WEB_INPUT;
+    }
+
+    /** 当前输入框的提示文字（placeholder），供手机端显示“正在填写哪个输入框” */
+    public String hintLabel() {
+        return hintLabel == null ? "" : hintLabel;
     }
 
     public void dismiss() {

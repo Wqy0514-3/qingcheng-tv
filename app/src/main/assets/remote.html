@@ -4,240 +4,196 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0a1f24">
+<meta name="theme-color" content="#07171b">
 <title>青橙TV 遥控器</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; padding: 0; background: #07171b; color: #eaf6f4;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-    touch-action: manipulation; }
-  body { background: radial-gradient(circle at 50% -10%, #10464e 0%, #0a2329 46%, #07171b 100%); min-height: 100vh; }
-  .app { max-width: 520px; margin: 0 auto; padding: 14px 14px 30px; }
-  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-  .brand { display: flex; align-items: center; font-size: 18px; font-weight: 700; }
-  .brand .logo { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg,#18929b,#3fd2d6);
-    display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #fff; margin-right: 8px; }
-  .brand small { color: #8fb0b0; font-weight: 400; font-size: 12px; margin-left: 6px; }
-  .conn { font-size: 12px; padding: 5px 11px; border-radius: 999px; background: #143a40; color: #9fb8b8; white-space: nowrap; }
-  .conn.ok { color: #04201f; background: #19b8b0; font-weight: 700; }
-  .conn.bad { color: #fff; background: #b03a2e; font-weight: 700; }
-  .card { background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.09); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
-  .now-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .now-url { font-size: 12px; color: #86a3a4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; }
-  h3 { margin: 0 0 8px; font-size: 13px; color: #8fb0b0; font-weight: 600; }
-  .btn { appearance: none; -webkit-appearance: none; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.08);
-    color: #eaf6f4; border-radius: 14px; font-size: 15px; font-weight: 600; padding: 12px 8px; text-align: center;
-    cursor: pointer; user-select: none; font-family: inherit; line-height: 1.2; }
-  .btn:active { background: #ff8a3d; color: #1b0e05; border-color: #ff8a3d; }
-  .btn.sm { font-size: 13px; padding: 10px 6px; border-radius: 12px; }
-  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 290px; margin: 2px auto 4px; }
-  .pad .btn { height: 62px; font-size: 22px; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; }
-  .pad .ok { background: #ff8a3d; color: #1b0e05; border: none; border-radius: 50%; width: 78px; height: 78px; justify-self: center; align-self: center; font-size: 18px; }
-  .pad .ok:active { background: #ffb078; }
-  .row { display: grid; gap: 8px; margin-top: 8px; }
-  .row.first { margin-top: 0; }
-  .c2 { grid-template-columns: repeat(2, 1fr); }
-  .c3 { grid-template-columns: repeat(3, 1fr); }
-  .c4 { grid-template-columns: repeat(4, 1fr); }
-  .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .chip { border-radius: 999px; padding: 10px 4px; font-size: 13px; }
-  .chip.on { background: #19b8b0; color: #04201f; border-color: #19b8b0; }
-  .chip.on:active { background: #ff8a3d; }
-  .inputrow { display: flex; gap: 8px; }
-  input[type=text] { flex: 1; min-width: 0; background: #0c2429; border: 1px solid rgba(255,255,255,.16); border-radius: 12px;
-    color: #eaf6f4; font-size: 16px; padding: 12px; outline: none; font-family: inherit; }
-  input[type=text]::placeholder { color: #6e888a; }
-  input[type=text]:focus { border-color: #19b8b0; }
-  .slide-toggle { width: 100%; margin-top: 8px; }
-  .slide-toggle.on { background: #19b8b0; color: #04201f; border-color: #19b8b0; }
-  .slide-toggle.on:active { background: #ff8a3d; color: #1b0e05; }
-  .slide-box { display: none; margin-top: 8px; }
-  .slide-box.open { display: block; }
-  .slide-pad { position: relative; height: 132px; border-radius: 14px; border: 1px dashed rgba(255,255,255,.28);
-    background: radial-gradient(circle at 50% 50%, rgba(25,184,176,.16), rgba(255,255,255,.04));
-    display: flex; align-items: center; justify-content: center; text-align: center; color: #9fc2c1;
-    font-size: 13px; line-height: 1.6; padding: 10px; touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; }
-  .slide-pad.active { border-color: #ff8a3d; background: radial-gradient(circle at 50% 50%, rgba(255,138,61,.22), rgba(255,255,255,.04)); color: #ffd2b0; }
-  .slide-pad .arrows { font-size: 24px; letter-spacing: 6px; display: block; color: #6fe3da; margin-bottom: 4px; }
-  .slide-pad.active .arrows { color: #ffb078; }
-  .slide-pad .pad-label { font-size: 14px; color: #9fc2c1; }
-  .foot { text-align: center; color: #6e888a; font-size: 12px; line-height: 1.8; margin-top: 14px; }
-  .dev-link { color: #6fe3da; text-decoration: underline; text-underline-offset: 2px; }
-  .manual { margin-top: 12px; margin-bottom: 0; padding: 0; overflow: hidden; }
-  .manual summary { list-style: none; cursor: pointer; padding: 13px 14px; font-size: 14px; font-weight: 700; color: #eaf6f4;
-    display: flex; align-items: center; justify-content: space-between; }
-  .manual summary::-webkit-details-marker { display: none; }
-  .manual summary .arrow { color: #6fe3da; font-size: 13px; margin-left: 8px; }
-  .manual summary .arrow::after { content: '▸'; }
-  .manual[open] summary .arrow::after { content: '▾'; }
-  .manual .body { padding: 0 14px 14px; border-top: 1px solid rgba(255,255,255,.08); }
-  .manual h4 { margin: 12px 0 3px; font-size: 13px; color: #6fe3da; font-weight: 600; }
-  .manual p { margin: 3px 0 0; font-size: 13px; line-height: 1.75; color: #b9d3d2; }
-  .manual ol { margin: 3px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.75; color: #b9d3d2; }
-  .manual li { margin: 1px 0; }
-  .manual .k { color: #eaf6f4; font-weight: 600; }
-  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: rgba(0,0,0,.85); color: #fff;
-    padding: 9px 18px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none;
-    max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 99; }
-  .toast.show { opacity: 1; }
+  html, body { margin: 0; padding: 0; background: #07171b; color: #eaf6f4; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; }
+  body { padding: 12px 12px 28px; max-width: 560px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 10px; }
+  .brand { font-size: 20px; font-weight: bold; color: #ff8a3d; letter-spacing: 1px; }
+  .brand small { font-size: 12px; color: #8fb3b3; font-weight: normal; margin-left: 6px; letter-spacing: 0; }
+  .conn { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #102a31; color: #9fb8b8; }
+  .conn.ok { color: #19b8b0; background: #0d2c2c; }
+  .conn.bad { color: #ff8a3d; background: #33200f; }
+  .card { background: #0d242a; border: 1px solid #173a42; border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+  .card h3 { margin: 0 0 10px; font-size: 14px; color: #ffb36b; font-weight: 600; }
+  .title { font-size: 15px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .url { font-size: 11px; color: #7fa3a3; margin-top: 4px; word-break: break-all; line-height: 1.5; }
+  .tip { font-size: 12px; color: #ffb36b; margin-top: 6px; line-height: 1.5; display: none; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .badge { font-size: 11px; color: #9fc4c4; background: #12333b; padding: 3px 8px; border-radius: 99px; }
+  .badge.on { color: #07171b; background: #19b8b0; font-weight: bold; }
+  .sub { font-size: 12px; color: #9fb8b8; margin: 10px 0 6px; }
+  .hint { font-size: 11px; color: #ffb36b; margin-left: 6px; }
+  input[type=text] { width: 100%; height: 46px; font-size: 17px; color: #eaf6f4; background: #08191e; border: 1px solid #25535e; border-radius: 10px; padding: 0 12px; outline: none; }
+  input[type=text]:focus { border-color: #ff8a3d; }
+  .btn { -webkit-appearance: none; appearance: none; width: 100%; height: 46px; border: 1px solid #1d4650; border-radius: 11px; background: #12333a; color: #eaf6f4; font-size: 15px; font-weight: 500; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .btn:active { background: #1b4a54; transform: scale(0.98); }
+  .btn.primary { background: #ff8a3d; border-color: #ff8a3d; color: #1b0e05; font-weight: bold; }
+  .btn.primary:active { background: #ffa05e; }
+  .btn.sm { height: 38px; font-size: 13px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .row4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .row4 .btn, .row3 .btn { height: 42px; font-size: 13px; padding: 0 4px; }
+  .chip.on { background: #19b8b0; border-color: #19b8b0; color: #07171b; font-weight: bold; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 54px); gap: 8px; }
+  .dpad .btn { height: 100%; font-size: 20px; }
+  .dpad .d-up { grid-column: 2; grid-row: 1; }
+  .dpad .d-left { grid-column: 1; grid-row: 2; }
+  .dpad .d-ok { grid-column: 2; grid-row: 2; background: #ff8a3d; border-color: #ff8a3d; color: #1b0e05; font-weight: bold; }
+  .dpad .d-right { grid-column: 3; grid-row: 2; }
+  .dpad .d-down { grid-column: 2; grid-row: 3; }
+  .pad { position: relative; height: 190px; border-radius: 14px; background: #08191e; border: 1px dashed #2b5d68; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; overflow: hidden; }
+  .pad:active { border-color: #ff8a3d; }
+  .padHint { font-size: 13px; color: #6f9696; text-align: center; line-height: 1.8; pointer-events: none; }
+  details.manual summary { font-size: 13px; color: #ffb36b; cursor: pointer; }
+  details.manual ol { margin: 8px 0 0; padding-left: 20px; font-size: 12px; color: #9fb8b8; line-height: 1.8; }
+  footer { font-size: 11px; color: #54777a; text-align: center; line-height: 1.8; margin-top: 6px; }
+  .toast { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%) translateY(20px); background: rgba(10,30,34,0.96); border: 1px solid #2b5d68; color: #ffd2b0; padding: 9px 16px; border-radius: 99px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .2s; z-index: 99; max-width: 86%; text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <div class="brand"><span class="logo">橙</span>青橙TV<small>局域网遥控器</small></div>
-    <div class="conn" id="conn">连接中…</div>
-  </header>
+<header>
+  <div class="brand">青橙TV<small>手机全控制</small></div>
+  <div id="conn" class="conn">连接中…</div>
+</header>
 
-  <div class="card">
-    <div class="now-title" id="pageTitle">等待电视响应…</div>
-    <div class="now-url" id="pageUrl">电视与手机需连接同一局域网</div>
-    <div class="now-url" id="pageTip" style="display:none;color:#ffb36b;margin-top:6px;"></div>
+<div class="card">
+  <div id="pageTitle" class="title">青橙TV</div>
+  <div id="pageUrl" class="url"></div>
+  <div id="pageTip" class="tip"></div>
+  <div class="badges">
+    <span id="badgePlay" class="badge">未播放</span>
+    <span id="badgeInput" class="badge">输入框未激活</span>
+    <span id="badgeCursor" class="badge">虚拟鼠标：自动</span>
   </div>
-
-  <div class="card">
-    <div class="pad">
-      <span></span>
-      <button class="btn" data-cmd="up" aria-label="上">▲</button>
-      <span></span>
-      <button class="btn" data-cmd="left" aria-label="左">◀</button>
-      <button class="btn ok" data-cmd="ok">确定</button>
-      <button class="btn" data-cmd="right" aria-label="右">▶</button>
-      <span></span>
-      <button class="btn" data-cmd="down" aria-label="下">▼</button>
-      <span></span>
-    </div>
-    <div class="row c4">
-      <button class="btn sm" data-cmd="back">返回</button>
-      <button class="btn sm" data-cmd="home">主页</button>
-      <button class="btn sm" data-cmd="reload">刷新</button>
-      <button class="btn sm" data-cmd="forward">前进</button>
-    </div>
-    <button class="btn sm slide-toggle" id="btnSlideToggle" aria-expanded="false">滑动屏幕（上下左右）▾</button>
-    <div class="slide-box" id="slideBox">
-      <div class="slide-pad" id="slidePad">
-        <div><span class="arrows">↑ ↓ ← →</span><span class="pad-label">按住拖动</span></div>
-      </div>
-      <div class="row c4">
-        <button class="btn sm" data-swipe="up">↑ 上滑</button>
-        <button class="btn sm" data-swipe="down">↓ 下滑</button>
-        <button class="btn sm" data-swipe="left">← 左滑</button>
-        <button class="btn sm" data-swipe="right">→ 右滑</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>搜索源（点击即切换电视上的搜索源）</h3>
-    <div class="chips">
-      <button class="btn chip" data-engine="baidu">百度</button>
-      <button class="btn chip" data-engine="bing">必应</button>
-      <button class="btn chip" data-engine="so">360</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>输入网址 / 搜索内容</h3>
-    <div class="inputrow">
-      <input type="text" id="q" placeholder="输入网址或关键词" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-    </div>
-    <div class="row c2">
-      <button class="btn" id="btnSearch">搜索</button>
-      <button class="btn" id="btnOpen">打开网址</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>浏览设置（点一下立即切换）</h3>
-    <div class="row">
-      <button class="btn sm" data-cmd="cursor" id="btnCursor">虚拟鼠标：自动</button>
-    </div>
-  </div>
-
-  <div class="card">
-    <h3>快捷与播放控制</h3>
-    <div class="row c2 first">
-      <button class="btn sm" data-cmd="play" id="btnPlay">播放 / 暂停</button>
-      <button class="btn sm" data-cmd="fullscreen">全屏 / 退出</button>
-    </div>
-    <div class="row c3">
-      <button class="btn sm" data-cmd="seekback">后退 10 秒</button>
-      <button class="btn sm" data-cmd="seekfwd">前进 10 秒</button>
-      <button class="btn sm" data-cmd="mute">静音切换</button>
-    </div>
-    <div class="row c3">
-      <button class="btn sm" data-cmd="volup">音量 +</button>
-      <button class="btn sm" data-cmd="voldown">音量 −</button>
-      <button class="btn sm" data-cmd="reload">重新加载</button>
-    </div>
-  </div>
-
-  <div class="foot">
-    开发者：蒙阴乾羽网络科技有限公司 · 官网 <a href="#" id="devSite" class="dev-link">qy69.cn</a> · 邮箱 qy@qycn.cc<br>
-    青橙TV 手机遥控器 · 电视端固定端口 39285
-  </div>
-
-  <details class="card manual" id="manual" open>
-    <summary>使用说明书 <span class="arrow"></span></summary>
-    <div class="body">
-      <h4>一、连接电视</h4>
-      <ol>
-        <li>确保手机和电视连接在同一个 Wi-Fi / 局域网内。</li>
-        <li>在电视上打开「手机扫码遥控」，用手机相机或微信扫描电视屏幕上的二维码；也可以直接在手机浏览器输入电视上显示的地址（固定端口 <span class="k">39285</span>，例如 <span class="k">http://电视IP:39285/</span>）。</li>
-        <li>无需口令，支持多台手机同时连接和同时遥控。只要电视 IP 不变，收藏这个网址后下次可以直接打开，电视应用重启后仍然有效；电视 IP 变化时请重新扫码。</li>
-      </ol>
-
-      <h4>二、方向键与功能键</h4>
-      <ol>
-        <li><span class="k">▲ ▼ ◀ ▶</span>：移动电视上的焦点或虚拟鼠标，按住可连续移动。</li>
-        <li><span class="k">确定</span>：点击当前焦点，或在虚拟鼠标箭头位置点击（可点顶栏按钮、网页按钮和弹窗里的按钮）。</li>
-        <li><span class="k">返回 / 主页 / 刷新 / 前进</span>：控制电视浏览器后退、回到首页、重新加载当前网页、前进。</li>
-      </ol>
-
-      <h4>三、滑动屏幕</h4>
-      <ol>
-        <li>点「滑动屏幕（上下左右）」展开滑动板。</li>
-        <li>按住滑动板往任意方向拖动，电视页面就会朝相同方向滑动；也可以直接点 <span class="k">↑ 上滑 / ↓ 下滑 / ← 左滑 / → 右滑</span> 四个快捷按钮。</li>
-        <li>当虚拟鼠标移动到画面边缘后，继续按同一个方向键，也会滑动电视页面。</li>
-      </ol>
-
-      <h4>四、搜索源与输入</h4>
-      <ol>
-        <li>点「百度 / 必应 / 360」可立即切换电视当前的搜索源。</li>
-        <li>在输入框输入网址或关键词，点「搜索」用当前搜索源搜索；点「打开网址」直接打开网址（没写 http/https 时会自动补 https://）。</li>
-        <li>手机输入法自带的语音键也能用来输入。</li>
-      </ol>
-
-      <h4>五、虚拟鼠标</h4>
-      <ol>
-        <li>电视没有连接实体鼠标时，网页区域会显示虚拟鼠标箭头，用方向键移动、按「确定」点击。</li>
-        <li>「虚拟鼠标」按钮在 <span class="k">自动 → 始终开启 → 关闭</span> 之间切换；如果网页按钮点不动或视频播放键点不到，请切换到「始终开启」。</li>
-      </ol>
-
-      <h4>六、播放控制</h4>
-      <ol>
-        <li><span class="k">播放 / 暂停</span>：切换网页视频播放状态；<span class="k">全屏 / 退出</span>：进入或退出视频全屏。</li>
-        <li><span class="k">后退 10 秒 / 前进 10 秒</span>：快退或快进视频；<span class="k">静音切换 / 音量 + / 音量 −</span>：控制电视声音。</li>
-        <li>上方状态卡会显示电视当前网页标题、网址和播放状态，播放失败时会显示原因。</li>
-      </ol>
-
-      <h4>七、常见问题</h4>
-      <ol>
-        <li>提示连接断开：请确认手机和电视仍在同一局域网，电视上的青橙TV 没有被关闭，然后刷新本页。</li>
-        <li>关闭手机网页不会影响电视浏览；下次打开同一地址即可重新连接。</li>
-        <li>如果电视 IP 变了，请在电视上重新打开「手机扫码遥控」并扫描新的二维码。</li>
-      </ol>
-    </div>
-  </details>
 </div>
-<div class="toast" id="toast"></div>
+
+<div class="card">
+  <h3>触控板 · 虚拟鼠标</h3>
+  <div id="touchPad" class="pad"><div class="padHint">手指在板上拖动 = 移动电视光标<br>轻点一下 = 点击（左键）</div></div>
+  <div class="row4">
+    <button class="btn" data-cmd="tap">左键点击</button>
+    <button class="btn" data-cmd="back">返回</button>
+    <button class="btn" data-cmd="menu">菜单</button>
+    <button class="btn" data-cmd="voice">语音</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>遥控方向键</h3>
+  <div class="dpad">
+    <button class="btn d-up" data-hold="up">▲</button>
+    <button class="btn d-left" data-hold="left">◀</button>
+    <button class="btn d-ok" data-cmd="ok">确定</button>
+    <button class="btn d-right" data-hold="right">▶</button>
+    <button class="btn d-down" data-hold="down">▼</button>
+  </div>
+  <div class="row4">
+    <button class="btn" data-cmd="back">返回</button>
+    <button class="btn" data-cmd="forward">前进</button>
+    <button class="btn" data-cmd="reload">刷新</button>
+    <button class="btn" data-cmd="home">首页</button>
+  </div>
+  <div class="row4">
+    <button class="btn" data-cmd="menu">菜单</button>
+    <button class="btn" data-cmd="voice">语音</button>
+    <button class="btn" data-cmd="history">历史</button>
+    <button class="btn" data-cmd="native">内置播放器</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>文字输入（支持中文）</h3>
+  <div class="sub">网页输入框<span id="inputHint" class="hint">先在电视上点一下输入框</span></div>
+  <input id="webText" type="text" placeholder="在这里打字，如：电视剧名、搜索词、账号、评论…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="row2">
+    <button class="btn" id="btnFill">仅填入（不提交）</button>
+    <button class="btn primary" id="btnFillSubmit">填入并提交</button>
+  </div>
+  <div class="sub">网址 / 搜索</div>
+  <input id="q" type="text" placeholder="输入网址，或输入关键词搜索" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="row2">
+    <button class="btn" id="btnSearch">搜索</button>
+    <button class="btn primary" id="btnOpen">打开网址</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>滑动 / 滚动</h3>
+  <div class="row4">
+    <button class="btn" data-swipe="up">上滑</button>
+    <button class="btn" data-swipe="down">下滑</button>
+    <button class="btn" data-swipe="left">左滑</button>
+    <button class="btn" data-swipe="right">右滑</button>
+  </div>
+  <div class="row2">
+    <button class="btn" data-cmd="scroll" data-val="0,-320">向上滚动</button>
+    <button class="btn" data-cmd="scroll" data-val="0,320">向下滚动</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>播放与系统</h3>
+  <div class="row4">
+    <button class="btn" id="btnPlay" data-cmd="play">播放 / 暂停</button>
+    <button class="btn" data-cmd="fullscreen">全屏</button>
+    <button class="btn" data-cmd="seekback">后退 10 秒</button>
+    <button class="btn" data-cmd="seekfwd">前进 10 秒</button>
+  </div>
+  <div class="row4">
+    <button class="btn" data-cmd="voldown">音量 -</button>
+    <button class="btn" data-cmd="volup">音量 +</button>
+    <button class="btn" data-cmd="mute">静音</button>
+    <button class="btn" data-cmd="reload">刷新页面</button>
+  </div>
+</div>
+
+<div class="card">
+  <h3>搜索源与浏览设置</h3>
+  <div class="row3">
+    <button class="btn chip" data-engine="baidu">百度</button>
+    <button class="btn chip" data-engine="bing">必应</button>
+    <button class="btn chip" data-engine="so">360</button>
+  </div>
+  <div class="row2">
+    <button class="btn" id="btnCursor">虚拟鼠标：自动</button>
+    <button class="btn" id="btnClear">清空输入框</button>
+  </div>
+</div>
+
+<details class="card manual">
+  <summary>使用说明（点开查看）</summary>
+  <ol>
+    <li>手机和电视连接同一个 Wi-Fi / 局域网，扫电视上的二维码打开本页。</li>
+    <li>触控板：手指拖动移动电视光标，轻点就是点击；把光标移到电视网页的输入框上点一下，电视会弹出输入框。</li>
+    <li>文字输入：在「网页输入框」里打字（支持中文、长句）；「仅填入」只填不提交，适合登录/注册等多个输入框的表单；「填入并提交」自动提交搜索或表单。</li>
+    <li>电视上任何输入弹窗（包括地址栏）打开时，这里输入的文字会直接填进去并确认。</li>
+    <li>网址/搜索：输入网址点「打开网址」，输入关键词点「搜索」。</li>
+    <li>网页视频播不了时会自动用内置播放器兜底，也可以点「内置播放器」手动打开。</li>
+    <li>所有数据只在局域网内传输，不经过任何外网服务器；不收集、不上传任何信息。</li>
+    <li>固定端口 39285：电视 IP 不变时，重启应用后本页地址依然有效。</li>
+  </ol>
+</details>
+
+<footer>
+  青橙TV · 蒙阴乾羽网络科技有限公司<br>
+  仅局域网传输 · 无外网服务器 · 官网 qy69.cn · 邮箱 qy@qycn.cc
+</footer>
+<div id="toast" class="toast"></div>
 
 <script>
 (function () {
+  var TOKEN = '__TOKEN__';
   var seq = 0;
   var state = {};
-  var pollingNow = false;
+  var polling = false;
   var failCount = 0;
+  var holdTimer = null;
+  var holdStart = 0;
 
   function $(id) { return document.getElementById(id); }
   function toast(t) {
@@ -247,40 +203,60 @@
     if (toast._t) { clearTimeout(toast._t); }
     toast._t = setTimeout(function () { el.className = 'toast'; }, 1600);
   }
+  function vibrate(ms) {
+    try { if (navigator.vibrate) { navigator.vibrate(ms || 10); } } catch (e) {}
+  }
   function setConn(ok) {
     var c = $('conn');
-    if (ok) { c.textContent = '已连接'; c.className = 'conn ok'; }
+    if (ok) { c.textContent = '● 已连接'; c.className = 'conn ok'; }
     else { c.textContent = '重连中…'; c.className = 'conn bad'; }
   }
+
   function render(s) {
     if (!s) { return; }
     state = s;
-    var t = s.title || (s.home ? '青橙TV 首页' : (s.error ? '无法打开网页' : '（无标题页面）'));
+    var home = !!s.home;
+    var t = s.title || (home ? '青橙TV 首页' : (s.error ? '无法打开网页' : '（无标题页面）'));
     $('pageTitle').textContent = t;
-    if (s.home) { $('pageUrl').textContent = '首页'; }
-    else if (s.error) { $('pageUrl').textContent = '加载失败：' + (s.url || ''); }
-    else { $('pageUrl').textContent = (s.url || ''); }
-    var tipEl = $('pageTip');
-    if (tipEl) {
-      if (s.errTip) { tipEl.style.display = 'block'; tipEl.textContent = s.errTip; }
-      else { tipEl.style.display = 'none'; tipEl.textContent = ''; }
+    $('pageUrl').textContent = home ? '首页' : (s.error ? ('加载失败：' + (s.url || '')) : (s.url || ''));
+    var tip = $('pageTip');
+    if (s.errTip) { tip.style.display = 'block'; tip.textContent = s.errTip; }
+    else { tip.style.display = 'none'; tip.textContent = ''; }
+
+    var bp = $('badgePlay');
+    if (s.playing) { bp.textContent = '▶ 正在播放'; bp.className = 'badge on'; }
+    else if (s.hasMedia) { bp.textContent = '已暂停'; bp.className = 'badge'; }
+    else { bp.textContent = '无视频'; bp.className = 'badge'; }
+
+    var bi = $('badgeInput');
+    if (s.inputOpen) {
+      bi.textContent = s.inputWeb ? '网页输入框：' + (s.inputHint || '已激活') : '地址栏输入中';
+      bi.className = 'badge on';
+    } else {
+      bi.textContent = '输入框未激活';
+      bi.className = 'badge';
     }
+    $('inputHint').textContent = s.inputOpen
+      ? (s.inputWeb ? ('当前：' + (s.inputHint || '网页输入框') + '（也可直接输入）') : '当前：地址栏 / 搜索框')
+      : '先在电视上点一下输入框（或直接输入后点填入）';
+
+    var cm = s.cursorMode || 'auto';
+    $('badgeCursor').textContent = '虚拟鼠标：' + (cm === 'on' ? '始终开启' : (cm === 'off' ? '关闭' : '自动'));
+    $('badgeCursor').className = 'badge' + (s.cursor ? ' on' : '');
+    $('btnCursor').textContent = '虚拟鼠标：' + (cm === 'on' ? '始终开启' : (cm === 'off' ? '关闭' : '自动'));
+    $('btnPlay').textContent = s.playing ? '⏸ 暂停' : '▶ 播放';
+
     var chips = document.querySelectorAll('.chip[data-engine]');
     for (var i = 0; i < chips.length; i++) {
       chips[i].className = 'btn chip' + (chips[i].getAttribute('data-engine') === s.engine ? ' on' : '');
     }
-    var bc = $('btnCursor');
-    if (bc) {
-      var cm = s.cursorMode || 'auto';
-      bc.textContent = '虚拟鼠标：' + (cm === 'on' ? '始终开启' : (cm === 'off' ? '关闭' : '自动'));
-    }
-    $('btnPlay').textContent = s.playing ? '暂停' : '播放 / 暂停';
   }
-  function cmd(action, value) {
-    try { if (navigator.vibrate) { navigator.vibrate(12); } } catch (e) {}
-    return fetch('api/cmd', {
+
+  function cmd(action, value, silent) {
+    if (!silent) { vibrate(10); }
+    return fetch('api/cmd?t=' + encodeURIComponent(TOKEN), {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: { 'Content-Type': 'application/json;charset=utf-8' },
       body: JSON.stringify({ action: action, value: value == null ? '' : String(value) })
     }).then(function (r) {
       if (!r.ok) { throw new Error('http ' + r.status); }
@@ -289,211 +265,200 @@
       setConn(true);
       if (j && j.state) { render(j.state); }
       return j;
-    }).catch(function () {
+    }).catch(function (e) {
+      if (!silent) { toast('发送失败，请检查是否还在同一 Wi-Fi'); }
       setConn(false);
-      toast('连接已断开，请确认手机与电视在同一局域网');
+      throw e;
     });
   }
+
   function poll() {
-    if (pollingNow) { return; }
-    pollingNow = true;
-    fetch('api/poll?seq=' + seq, { cache: 'no-store' })
+    if (polling) { return; }
+    polling = true;
+    fetch('api/poll?t=' + encodeURIComponent(TOKEN) + '&seq=' + seq, { cache: 'no-store' })
       .then(function (r) {
         if (!r.ok) { throw new Error('http ' + r.status); }
         return r.json();
       })
       .then(function (j) {
         failCount = 0;
-        seq = j.seq;
-        render(j.state);
         setConn(true);
-        pollingNow = false;
-        setTimeout(poll, 40);
+        if (j && typeof j.seq === 'number') { seq = j.seq; }
+        if (j && j.state) { render(j.state); }
       })
       .catch(function () {
         failCount++;
-        setConn(false);
-        pollingNow = false;
-        setTimeout(poll, failCount > 3 ? 1500 : 400);
+        if (failCount > 2) { setConn(false); }
+      })
+      .then(function () {
+        polling = false;
+        setTimeout(poll, failCount > 0 ? 1200 : 60);
       });
   }
-  poll();
 
-  // 方向键：按住连续发送（虚拟鼠标连续移动；指针到边缘后连续滑动页面）
-  function isDir(c) { return c === 'up' || c === 'down' || c === 'left' || c === 'right'; }
-  var dirBtns = document.querySelectorAll('[data-cmd="up"],[data-cmd="down"],[data-cmd="left"],[data-cmd="right"]');
-  for (var d = 0; d < dirBtns.length; d++) {
-    (function (b) {
-      var act = b.getAttribute('data-cmd');
-      var holdDelay = null, holdTimer = null, holding = false;
-      function stopHold() {
-        holding = false;
-        if (holdDelay) { clearTimeout(holdDelay); holdDelay = null; }
-        if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
-      }
-      function startHold(e) {
-        if (e && e.cancelable) { e.preventDefault(); }
-        if (holding) { return; }
-        holding = true;
-        cmd(act);
-        holdDelay = setTimeout(function () {
-          if (!holding) { return; }
-          holdTimer = setInterval(function () { if (holding) { cmd(act); } }, 110);
-        }, 360);
-      }
-      if (window.PointerEvent) {
-        b.addEventListener('pointerdown', startHold);
-        b.addEventListener('pointerup', stopHold);
-        b.addEventListener('pointercancel', stopHold);
-        b.addEventListener('pointerleave', stopHold);
-      } else {
-        b.addEventListener('touchstart', startHold, { passive: false });
-        b.addEventListener('touchend', stopHold);
-        b.addEventListener('touchcancel', stopHold);
-        b.addEventListener('mousedown', startHold);
-        b.addEventListener('mouseup', stopHold);
-        b.addEventListener('mouseleave', stopHold);
-      }
-      b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-      b.addEventListener('dragstart', function (e) { e.preventDefault(); });
-    })(dirBtns[d]);
+  // ---- 方向键（按住连续触发） ----
+  function startHold(action) {
+    stopHold();
+    cmd(action).catch(function () {});
+    holdStart = Date.now();
+    holdTimer = setInterval(function () {
+      if (Date.now() - holdStart > 280) { cmd(action).catch(function () {}); }
+    }, 170);
+  }
+  function stopHold() {
+    if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
   }
 
-  // 滑动屏幕：滑动板拖动 + 四个方向快捷滑动（手指方向与电视页面滑动方向一致）
-  var slideToggle = $('btnSlideToggle');
-  var slideBox = $('slideBox');
-  var slidePad = $('slidePad');
-  var slideOpen = false;
-  var lastSlideAt = 0;
-  function sendSwipe(dir) {
-    var now = new Date().getTime();
-    if (now - lastSlideAt < 340) { return; }
-    lastSlideAt = now;
-    try { if (navigator.vibrate) { navigator.vibrate(10); } } catch (e) {}
-    cmd('swipe', dir);
+  var holds = document.querySelectorAll('[data-hold]');
+  for (var hi = 0; hi < holds.length; hi++) {
+    (function (el) {
+      var action = el.getAttribute('data-hold');
+      el.addEventListener('pointerdown', function (e) { e.preventDefault(); startHold(action); });
+      el.addEventListener('pointerup', function (e) { e.preventDefault(); stopHold(); });
+      el.addEventListener('pointerleave', function () { stopHold(); });
+      el.addEventListener('pointercancel', function () { stopHold(); });
+    })(holds[hi]);
   }
-  if (slideToggle && slideBox) {
-    slideToggle.addEventListener('click', function () {
-      slideOpen = !slideOpen;
-      slideBox.className = 'slide-box' + (slideOpen ? ' open' : '');
-      slideToggle.className = 'btn sm slide-toggle' + (slideOpen ? ' on' : '');
-      slideToggle.textContent = slideOpen ? '收起滑动板 ▴' : '滑动屏幕（上下左右）▾';
-      slideToggle.setAttribute('aria-expanded', slideOpen ? 'true' : 'false');
-    });
-  }
-  var swipeBtns = document.querySelectorAll('[data-swipe]');
-  for (var sb = 0; sb < swipeBtns.length; sb++) {
-    (function (b) {
-      b.addEventListener('click', function () {
-        var dir = b.getAttribute('data-swipe');
-        lastSlideAt = 0;
-        sendSwipe(dir);
-        var names = { up: '上滑', down: '下滑', left: '左滑', right: '右滑' };
-        toast('已滑动：' + (names[dir] || dir));
+
+  // ---- 单次指令按钮 ----
+  var cmds = document.querySelectorAll('[data-cmd]');
+  for (var ci = 0; ci < cmds.length; ci++) {
+    (function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        var action = el.getAttribute('data-cmd');
+        var val = el.getAttribute('data-val');
+        cmd(action, val == null ? '' : val).catch(function () {});
       });
-    })(swipeBtns[sb]);
-  }
-  if (slidePad) {
-    var padDown = false, padX = 0, padY = 0, padSendX = 0, padSendY = 0;
-    var padStart = function (x, y, e) {
-      if (e && e.cancelable) { e.preventDefault(); }
-      padDown = true;
-      padX = padSendX = x;
-      padY = padSendY = y;
-      slidePad.className = 'slide-pad active';
-    };
-    var padMove = function (x, y, e) {
-      if (!padDown) { return; }
-      if (e && e.cancelable) { e.preventDefault(); }
-      var dx = x - padSendX, dy = y - padSendY;
-      var ax = Math.abs(dx), ay = Math.abs(dy);
-      if (Math.max(ax, ay) < 26) { return; }
-      var dir = ax >= ay ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-      padSendX = x;
-      padSendY = y;
-      sendSwipe(dir);
-    };
-    var padEnd = function (e) {
-      if (e && e.cancelable) { e.preventDefault(); }
-      padDown = false;
-      slidePad.className = 'slide-pad';
-    };
-    if (window.PointerEvent) {
-      slidePad.addEventListener('pointerdown', function (e) {
-        padStart(e.clientX, e.clientY, e);
-        try { slidePad.setPointerCapture(e.pointerId); } catch (x) {}
-      });
-      slidePad.addEventListener('pointermove', function (e) { padMove(e.clientX, e.clientY, e); });
-      slidePad.addEventListener('pointerup', padEnd);
-      slidePad.addEventListener('pointercancel', padEnd);
-    } else {
-      slidePad.addEventListener('touchstart', function (e) {
-        var t = e.touches[0];
-        if (t) { padStart(t.clientX, t.clientY, e); }
-      }, { passive: false });
-      slidePad.addEventListener('touchmove', function (e) {
-        var t = e.touches[0];
-        if (t) { padMove(t.clientX, t.clientY, e); }
-      }, { passive: false });
-      slidePad.addEventListener('touchend', padEnd, { passive: false });
-      slidePad.addEventListener('touchcancel', padEnd, { passive: false });
-      slidePad.addEventListener('mousedown', function (e) { padStart(e.clientX, e.clientY, e); });
-      slidePad.addEventListener('mousemove', function (e) { padMove(e.clientX, e.clientY, e); });
-      slidePad.addEventListener('mouseup', padEnd);
-      slidePad.addEventListener('mouseleave', padEnd);
-    }
-    slidePad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    slidePad.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    })(cmds[ci]);
   }
 
-  // 其它功能键：点一下发一次
-  var cmdBtns = document.querySelectorAll('[data-cmd]');
-  for (var i = 0; i < cmdBtns.length; i++) {
-    (function (b) {
-      var a = b.getAttribute('data-cmd');
-      if (isDir(a)) { return; }
-      b.addEventListener('click', function () { cmd(a); });
-    })(cmdBtns[i]);
+  // ---- 滑动板按钮 ----
+  var swipes = document.querySelectorAll('[data-swipe]');
+  for (var si = 0; si < swipes.length; si++) {
+    (function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        cmd('swipe', el.getAttribute('data-swipe')).catch(function () {});
+      });
+    })(swipes[si]);
   }
-  // 搜索源
+
+  // ---- 搜索源 ----
   var chips = document.querySelectorAll('.chip[data-engine]');
-  for (var j = 0; j < chips.length; j++) {
-    (function (c) {
-      c.addEventListener('click', function () {
-        var eng = c.getAttribute('data-engine');
-        cmd('engine', eng).then(function (j2) {
-          if (j2 && j2.state) { toast('搜索源已切换：' + (j2.state.engineName || eng)); }
-        });
+  for (var ei = 0; ei < chips.length; ei++) {
+    (function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        cmd('engine', el.getAttribute('data-engine')).catch(function () {});
+        toast('已切换搜索源');
       });
-    })(chips[j]);
+    })(chips[ei]);
   }
-  // 输入 + 搜索 / 打开
-  var q = $('q');
+
+  // ---- 触控板：拖动 = 移动电视虚拟鼠标，轻点 = 点击 ----
+  (function () {
+    var pad = $('touchPad');
+    var lastX = 0, lastY = 0, moved = 0, downAt = 0, activeId = null;
+    var accX = 0, accY = 0, flushTimer = null;
+
+    function padFactor() {
+      var vw = Number(state.vw) || 1600;
+      var pw = pad.clientWidth || 320;
+      var f = (vw / pw) * 0.55;
+      if (f < 0.5) { f = 0.5; }
+      if (f > 4) { f = 4; }
+      return f;
+    }
+    function flushPointer() {
+      if (!accX && !accY) { return; }
+      var f = padFactor();
+      var dx = accX * f;
+      var dy = accY * f;
+      accX = 0; accY = 0;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { return; }
+      cmd('pointer', dx.toFixed(1) + ',' + dy.toFixed(1), true).catch(function () {});
+    }
+    function scheduleFlush() {
+      if (flushTimer) { return; }
+      flushTimer = setTimeout(function () { flushTimer = null; flushPointer(); }, 40);
+    }
+    pad.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      activeId = e.pointerId;
+      try { pad.setPointerCapture(e.pointerId); } catch (x) {}
+      lastX = e.clientX; lastY = e.clientY;
+      moved = 0; downAt = Date.now(); accX = 0; accY = 0;
+    });
+    pad.addEventListener('pointermove', function (e) {
+      if (activeId !== e.pointerId) { return; }
+      e.preventDefault();
+      var dx = e.clientX - lastX;
+      var dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 6) { accX += dx; accY += dy; scheduleFlush(); }
+    });
+    function onPadUp(e) {
+      if (activeId !== e.pointerId) { return; }
+      e.preventDefault();
+      activeId = null;
+      if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+      flushPointer();
+      var dur = Date.now() - downAt;
+      if (moved < 10 && dur < 400) {
+        vibrate(12);
+        cmd('tap').catch(function () {});
+      }
+    }
+    pad.addEventListener('pointerup', onPadUp);
+    pad.addEventListener('pointercancel', onPadUp);
+  })();
+
+  // ---- 网页输入框文字（支持中文；手机输入法直接打） ----
+  function sendWebText(submit) {
+    var el = $('webText');
+    var text = el.value;
+    if (!text) { toast('请先在输入框里打字'); el.focus(); return; }
+    vibrate(14);
+    cmd('webinput', JSON.stringify({ text: text, submit: !!submit })).then(function () {
+      toast(submit ? '已填入并提交' : '已填入（未提交）');
+    }).catch(function () {});
+  }
+  $('btnFill').addEventListener('click', function () { sendWebText(false); });
+  $('btnFillSubmit').addEventListener('click', function () { sendWebText(true); });
+  $('webText').addEventListener('keydown', function (e) {
+    if (e.keyCode === 13) { e.preventDefault(); sendWebText(true); }
+  });
+  $('btnClear').addEventListener('click', function () {
+    $('webText').value = '';
+    $('q').value = '';
+    $('webText').focus();
+  });
+
+  // ---- 网址 / 搜索 ----
   function doSearch() {
-    var v = q.value.trim();
-    if (!v) { q.focus(); return; }
-    cmd('search', v);
+    var v = $('q').value.replace(/^\s+|\s+$/g, '');
+    if (!v) { toast('请输入搜索关键词'); return; }
+    cmd('search', v).catch(function () {});
     toast('已发送搜索：' + v);
   }
   function doOpen() {
-    var v = q.value.trim();
-    if (!v) { q.focus(); return; }
-    cmd('open', v);
-    toast('已发送打开：' + v);
+    var v = $('q').value.replace(/^\s+|\s+$/g, '');
+    if (!v) { toast('请输入网址'); return; }
+    cmd('open', v).catch(function () {});
   }
   $('btnSearch').addEventListener('click', doSearch);
   $('btnOpen').addEventListener('click', doOpen);
-  var devSite = $('devSite');
-  if (devSite) {
-    devSite.addEventListener('click', function (e) {
-      if (e) { e.preventDefault(); }
-      cmd('open', 'https://qy69.cn');
-      toast('正在电视上打开官网 qy69.cn');
-    });
-  }
-  q.addEventListener('keydown', function (e) {
+  $('q').addEventListener('keydown', function (e) {
     if (e.keyCode === 13) { e.preventDefault(); doSearch(); }
   });
+
+  $('btnCursor').addEventListener('click', function () {
+    cmd('cursor').catch(function () {});
+  });
+
+  poll();
 })();
 </script>
 </body>

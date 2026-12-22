@@ -50,7 +50,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="手机扫码遥控"
+            android:text="手机扫码全控制"
             android:textColor="@color/brand_orange"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -69,7 +69,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:lineSpacingExtra="4dp"
-            android:text="1. 手机连接与电视相同的 Wi-Fi / 局域网\n2. 用手机相机或微信扫左侧二维码\n3. 在手机网页上控制：方向键、确认、返回、前进、输入网址、切换搜索源\n\n所有控制流量只在局域网内传输，不经过任何外网服务器。"
+            android:text="1. 手机连接与电视相同的 Wi-Fi / 局域网\n2. 用手机相机或微信扫左侧二维码\n3. 全控制：触控板移动光标、方向键、中文输入（直接填进网页输入框）、网址/搜索、播放与音量、内置播放器\n\n所有控制流量只在局域网内传输，不经过任何外网服务器。"
             android:textColor="@color/text_primary"
             android:textSize="14sp" />
 

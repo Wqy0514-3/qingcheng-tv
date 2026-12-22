@@ -1,9 +1,12 @@
 /*
- * 青橙TV 网页注入脚本（v1.8）：
+ * 青橙TV 网页注入脚本（v1.9）：
  *   - 电视遥控器方向键空间导航（焦点框）——用于首页和连接了物理鼠标的网页
  *   - 虚拟鼠标模式辅助：悬停事件模拟 QCTV.hover / 坐标滚动判断 QCTV.canScrollUp / 输入框点击桥接
+ *   - 输入框填写增强：contenteditable / role=textbox / 同源 iframe 都支持；QCTV.applyText 供手机遥控远程输入
  *   - 独立滚动 QCTV.scrollAt：鼠标所在弹窗/子窗口优先滚自身，不带动底层页面
- *   - 视频控制 + 播放结束自动连播下一个（兼容通用播放器与常见视频平台） + 播放诊断 QCTV.diag()
+ *   - 视频控制 + 播放结束自动连播下一个（兼容通用播放器与常见视频平台）+ 播不了时交给内置播放器兜底
+ *   - 自动连播跳到新页面后自动开播（静默 play + 点播放按钮 + 借真实手势强制开播）
+ *   - 播放诊断 QCTV.diag()
  * 在 onPageFinished 时由宿主注入；只用 ES5 语法，兼容老旧 Android WebView。
  */
 (function () {
@@ -56,6 +59,40 @@
   function notifyToast(msg) {
     lastToastText = String(msg == null ? '' : msg);
     try { native('web:toast|' + encodeURIComponent(lastToastText)); } catch (e) {}
+  }
+
+  // ---------- 同源 iframe 深度遍历（v1.9：输入框、视频在 iframe 里也能用） ----------
+  function allDocs() {
+    var out = [document];
+    function walk(doc, depth) {
+      if (!doc || depth > 2) { return; }
+      var frames;
+      try { frames = doc.querySelectorAll('iframe, frame'); } catch (e) { return; }
+      for (var i = 0; i < frames.length && i < 20; i++) {
+        try {
+          var d = frames[i].contentDocument;
+          if (d && d.documentElement && out.indexOf(d) < 0) {
+            out.push(d);
+            walk(d, depth + 1);
+          }
+        } catch (e1) {}
+      }
+    }
+    walk(document, 0);
+    return out;
+  }
+
+  function allQuery(sel) {
+    var docs = allDocs(), out = [], i, j, nodes;
+    for (i = 0; i < docs.length; i++) {
+      try { nodes = docs[i].querySelectorAll(sel); } catch (e) { continue; }
+      for (j = 0; j < nodes.length; j++) { out.push(nodes[j]); }
+    }
+    return out;
+  }
+
+  function inDoc(el, doc) {
+    try { return !!el && !!doc && !!doc.documentElement && doc.documentElement.contains(el); } catch (e) { return false; }
   }
 
   // ---------- 焦点框 ----------
@@ -532,15 +569,8 @@
       return 'none';
     }
     var tag = (el.tagName || '').toUpperCase();
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || el.isContentEditable) {
-      var tp = (el.getAttribute('type') || 'text').toLowerCase();
-      if (tag === 'INPUT' && (tp === 'checkbox' || tp === 'radio' || tp === 'submit' || tp === 'button' || tp === 'reset' || tp === 'range')) {
-        try { el.click(); } catch (e) {}
-        return 'click';
-      }
-      if (tag === 'INPUT' && tp === 'file') { return 'none'; }
-      lastInput = el;
-      native('web:input|' + encodeURIComponent(el.value || '') + '|' + encodeURIComponent(el.getAttribute('placeholder') || ''));
+    if (isTextInputEl(el)) {
+      openInputBridge(el);
       return 'input';
     }
     if (tag === 'VIDEO') { toggleVideo(el); return 'video'; }
@@ -556,97 +586,263 @@
     return 'click';
   };
 
-  Q.applyInput = function (text, submit) {
-    var el = lastInput;
-    if (!el || !document.contains(el)) { return '0'; }
+  // ---------- 输入框判定与填写（v1.9：支持 input / textarea / contenteditable / role=textbox / iframe） ----------
+  function isTextInputEl(el) {
+    if (!el || !el.tagName) { return false; }
+    var tag = String(el.tagName || '').toUpperCase();
+    if (tag === 'TEXTAREA') { return !el.disabled && !el.readOnly; }
+    if (tag === 'INPUT') {
+      var tp = (el.getAttribute('type') || 'text').toLowerCase();
+      if (tp === 'checkbox' || tp === 'radio' || tp === 'submit' || tp === 'button' || tp === 'reset' ||
+          tp === 'range' || tp === 'file' || tp === 'hidden' || tp === 'image') { return false; }
+      return !el.disabled && !el.readOnly;
+    }
+    try { if (el.isContentEditable) { return true; } } catch (e) {}
+    var role = '';
+    try { role = String(el.getAttribute('role') || '').toLowerCase(); } catch (e2) {}
+    if (role === 'textbox' || role === 'searchbox' || role === 'combobox') {
+      // 有些站点把真实 input 藏在假输入框里面
+      return true;
+    }
+    return false;
+  }
+
+  function inputValueOf(el) {
+    if (!el) { return ''; }
+    try {
+      var tag = String(el.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA') { return String(el.value || ''); }
+      return String(el.innerText !== undefined && el.innerText !== null ? el.innerText : (el.textContent || ''));
+    } catch (e) { return ''; }
+  }
+
+  function placeholderOf(el) {
+    if (!el || !el.getAttribute) { return ''; }
+    try {
+      var s = el.getAttribute('placeholder') || el.getAttribute('aria-label') || el.getAttribute('data-placeholder') ||
+        el.getAttribute('name') || el.getAttribute('title') || '';
+      return String(s).substring(0, 60);
+    } catch (e) { return ''; }
+  }
+
+  function openInputBridge(el) {
+    lastInput = el;
+    native('web:input|' + encodeURIComponent(inputValueOf(el)) + '|' + encodeURIComponent(placeholderOf(el)));
+  }
+
+  function winOf(el) {
+    try { return (el && el.ownerDocument && el.ownerDocument.defaultView) || window; } catch (e) { return window; }
+  }
+
+  function fireEnterKey(el) {
+    try {
+      var win = winOf(el);
+      var doc = el.ownerDocument || document;
+      var kd = new win.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true });
+      var kp = new win.KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, charCode: 13, bubbles: true, cancelable: true });
+      el.dispatchEvent(kd);
+      if (!kd.defaultPrevented) { el.dispatchEvent(kp); }
+      var ku = new win.KeyboardEvent('keyup', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true });
+      el.dispatchEvent(ku);
+    } catch (e) {
+      try {
+        var w2 = winOf(el);
+        var ev = (el.ownerDocument || document).createEvent('KeyboardEvent');
+        ev.initKeyboardEvent('keydown', true, true, w2, 'Enter', 0);
+        el.dispatchEvent(ev);
+      } catch (e2) {}
+    }
+  }
+
+  function dispatchInputEvents(el, text) {
+    try {
+      var win = winOf(el);
+      var ev;
+      try {
+        ev = new win.InputEvent('input', { bubbles: true, cancelable: false, inputType: 'insertText', data: text });
+      } catch (e0) {
+        ev = new win.Event('input', { bubbles: true });
+      }
+      el.dispatchEvent(ev);
+      el.dispatchEvent(new win.Event('change', { bubbles: true }));
+    } catch (e1) {}
+  }
+
+  function setNativeValue(el, text) {
+    var tag = String(el.tagName || '').toUpperCase();
+    var win = winOf(el);
+    var proto = tag === 'TEXTAREA' ? win.HTMLTextAreaElement.prototype : win.HTMLInputElement.prototype;
+    var desc = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (desc && desc.set) { desc.set.call(el, text); } else { el.value = text; }
+  }
+
+  /** 把文字填进指定输入框并派发事件；submit=true 时触发提交 */
+  function applyToInput(el, text, submit) {
+    if (!el) { return '0'; }
+    var val = (text === null || text === undefined) ? '' : String(text);
+    var tag = String(el.tagName || '').toUpperCase();
+    var isCE = false;
+    try { isCE = !!el.isContentEditable; } catch (e) {}
+    // 假输入框（role=textbox 的 div）：优先找里面真实可编辑元素
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !isCE) {
+      try {
+        var inner = el.querySelector && el.querySelector('input:not([type=hidden]),textarea,[contenteditable="true"],[contenteditable=""]');
+        if (inner) {
+          el = inner;
+          tag = String(el.tagName || '').toUpperCase();
+          try { isCE = !!el.isContentEditable; } catch (e2) {}
+        }
+      } catch (e3) {}
+    }
     suppressFocus = true;
     try { el.focus(); } catch (e) {}
     suppressFocus = false;
-    try {
-      var proto = (el.tagName || '').toUpperCase() === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
-      var desc = Object.getOwnPropertyDescriptor(proto, 'value');
-      if (desc && desc.set) { desc.set.call(el, text); } else { el.value = text; }
-    } catch (e2) { el.value = text; }
-    try {
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    } catch (e3) {}
+    if (tag === 'INPUT' || tag === 'TEXTAREA') {
+      try { setNativeValue(el, val); } catch (e4) { try { el.value = val; } catch (e5) {} }
+      try { if (el.setSelectionRange) { el.setSelectionRange(val.length, val.length); } } catch (e6) {}
+      dispatchInputEvents(el, val);
+    } else if (isCE) {
+      var doc = el.ownerDocument || document;
+      var inserted = false;
+      try {
+        var win = winOf(el);
+        var range = doc.createRange();
+        range.selectNodeContents(el);
+        var sel = win.getSelection ? win.getSelection() : null;
+        if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+        if (val !== '') {
+          try { inserted = !!doc.execCommand('insertText', false, val); } catch (e7) { inserted = false; }
+          if (!inserted || String(el.textContent || '').replace(/\u200b/g, '') !== val) {
+            if (!inserted) { try { el.textContent = val; } catch (e8) {} }
+          }
+        } else {
+          try { doc.execCommand('delete', false, null); } catch (e9) {}
+          if (String(el.textContent || '') !== '') { try { el.textContent = ''; } catch (e10) {} }
+        }
+      } catch (e11) {
+        try { el.textContent = val; } catch (e12) {}
+      }
+      dispatchInputEvents(el, val);
+    } else {
+      return '0';
+    }
     if (submit) {
+      var done = false;
       try {
-        if (el.form && typeof el.form.requestSubmit === 'function') { el.form.requestSubmit(); return '1'; }
-      } catch (e4) {}
-      try {
-        var kd = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true });
-        var kp = new KeyboardEvent('keypress', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true });
-        el.dispatchEvent(kd);
-        el.dispatchEvent(kp);
-      } catch (e5) {}
-      try {
-        if (el.form && typeof el.form.submit === 'function') { el.form.submit(); return '1'; }
-      } catch (e6) {}
+        if (el.form && typeof el.form.requestSubmit === 'function') {
+          el.form.requestSubmit();
+          done = true;
+        }
+      } catch (e13) {}
+      if (!done) {
+        fireEnterKey(el);
+        try { if (el.form && typeof el.form.submit === 'function') { el.form.submit(); } } catch (e14) {}
+      }
     }
     return '1';
+  }
+
+  Q.applyInput = function (text, submit) {
+    var el = lastInput;
+    if (!el || !inDoc(el, el.ownerDocument || document)) { return '0'; }
+    return applyToInput(el, text, !!submit);
+  };
+
+  /** 手机遥控 / 外部输入：填进最近点过的输入框；没有的话找当前聚焦的或页面第一个可见输入框 */
+  Q.applyText = function (text, submit) {
+    var el = lastInput;
+    if (el && inDoc(el, el.ownerDocument || document)) { return applyToInput(el, text, !!submit); }
+    var docs = allDocs(), i;
+    for (i = 0; i < docs.length; i++) {
+      var ae = null;
+      try { ae = docs[i].activeElement; } catch (e0) {}
+      if (ae && isTextInputEl(ae) && isVisibleEl(ae)) { return applyToInput(ae, text, !!submit); }
+    }
+    var cands = allQuery('input, textarea, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="searchbox"]');
+    for (i = 0; i < cands.length; i++) {
+      if (isTextInputEl(cands[i]) && isVisibleEl(cands[i])) { return applyToInput(cands[i], text, !!submit); }
+    }
+    return '0';
   };
 
   // ---------- 输入框点击桥接（虚拟鼠标点击输入框时弹出宿主输入框） ----------
-  /** 找出坐标下面的文本输入框（沿祖先向上找） */
-  function pickInputAt(x, y) {
+  /** 在指定文档里找出坐标下面的文本输入框（支持同源 iframe 递归） */
+  function pickInputInDoc(doc, x, y, depth) {
     var el = null;
-    try { el = document.elementFromPoint(x, y); } catch (e) { return null; }
-    var guard = 0;
-    while (el && el !== document.body && el !== document.documentElement && guard < 30) {
-      var tag = (el.tagName || '').toUpperCase();
-      if (tag === 'INPUT') {
-        var tp = (el.getAttribute('type') || 'text').toLowerCase();
-        if (tp === 'checkbox' || tp === 'radio' || tp === 'submit' || tp === 'button' || tp === 'reset' || tp === 'range' || tp === 'file') { return null; }
-        return el;
+    try {
+      if (doc.elementsFromPoint) {
+        var stack = doc.elementsFromPoint(x, y);
+        for (var k = 0; k < stack.length; k++) {
+          var c = stack[k];
+          if (c && c.getAttribute && c.getAttribute('data-qctv')) { continue; }
+          el = c;
+          break;
+        }
       }
-      if (tag === 'TEXTAREA' || el.isContentEditable) { return el; }
-      el = el.parentElement;
+      if (!el) { el = doc.elementFromPoint(x, y); }
+    } catch (e) { el = null; }
+    if (!el) { return null; }
+    var tag0 = String(el.tagName || '').toUpperCase();
+    if (tag0 === 'IFRAME' || tag0 === 'FRAME') {
+      if (depth < 2) {
+        try {
+          var idoc = el.contentDocument;
+          if (idoc) {
+            var ir = el.getBoundingClientRect();
+            var sub = pickInputInDoc(idoc, x - ir.left, y - ir.top, depth + 1);
+            if (sub) { return sub; }
+          }
+        } catch (eIf) {}
+      }
+      return null;
+    }
+    var node = el, guard = 0;
+    while (node && node !== doc.body && node !== doc.documentElement && guard < 30) {
+      if (isTextInputEl(node)) { return node; }
+      node = node.parentElement;
       guard++;
     }
     return null;
+  }
+
+  function pickInputAt(x, y) {
+    return pickInputInDoc(document, x, y, 0);
   }
 
   /** 宿主虚拟鼠标点击前先问这里是不是输入框：是就直接弹出青橙TV的输入对话框，返回 '1' */
   Q.tapProbe = function (x, y) {
     var el = pickInputAt(x, y);
     if (!el) { return '0'; }
-    lastInput = el;
-    native('web:input|' + encodeURIComponent(el.value || '') + '|' + encodeURIComponent(el.getAttribute ? (el.getAttribute('placeholder') || '') : ''));
+    openInputBridge(el);
     return '1';
   };
 
   // 只有“刚刚真的发生了触摸”才认为是用户点击了输入框；页面自动聚焦、从顶栏返回网页区时 WebView 恢复焦点
   // 都不应该弹出输入框。
-  document.addEventListener('touchstart', function () { armAt = new Date().getTime(); }, true);
-  document.addEventListener('mousedown', function () { armAt = new Date().getTime(); }, true);
   Q.armClick = function () { armAt = new Date().getTime(); return '1'; };
 
-  document.addEventListener('focusin', function (e) {
+  function onFocusIn(e) {
     if (suppressFocus) { return; }
     var armed = cursorMode && (new Date().getTime() - armAt < 1200);
     if (!active && !armed) { return; }
     var el = e.target;
-    if (!el) { return; }
-    var tag = (el.tagName || '').toUpperCase();
-    if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !el.isContentEditable) { return; }
-    if (tag === 'INPUT') {
-      var tp = (el.getAttribute('type') || 'text').toLowerCase();
-      if (tp === 'checkbox' || tp === 'radio' || tp === 'submit' || tp === 'button' || tp === 'reset' || tp === 'range' || tp === 'file') { return; }
-    }
+    if (!el || !isTextInputEl(el)) { return; }
     lastInput = el;
     try {
-      window.setTimeout(function () { try { el.blur(); } catch (e2) {} }, 0);
+      var w = winOf(el);
+      w.setTimeout(function () { try { el.blur(); } catch (e2) {} }, 0);
     } catch (e3) {}
-    native('web:input|' + encodeURIComponent(el.value || '') + '|' + encodeURIComponent(el.getAttribute('placeholder') || ''));
-  }, true);
+    openInputBridge(el);
+  }
 
-  // ---------- 视频 ----------
+  // ---------- 视频（v1.9：主文档 + 同源 iframe；播不了时自动交给内置播放器兜底） ----------
+  function activeVideoAlive() {
+    try { return !!activeVideo && inDoc(activeVideo, activeVideo.ownerDocument || document); } catch (e) { return false; }
+  }
+
   function findVideo() {
-    if (activeVideo && document.contains(activeVideo)) { return activeVideo; }
-    var vs;
-    try { vs = document.querySelectorAll('video'); } catch (e) { return null; }
+    if (activeVideoAlive()) { return activeVideo; }
+    var vs = allQuery('video');
     var best = null, bestArea = 0, i, v, r, area;
     for (i = 0; i < vs.length; i++) {
       v = vs[i];
@@ -658,9 +854,90 @@
     return best;
   }
 
+  function videoSrcOf(v) {
+    if (!v) { return ''; }
+    try {
+      var s = String(v.currentSrc || v.src || '');
+      if (s) { return s; }
+      var srcs = v.querySelectorAll ? v.querySelectorAll('source') : [];
+      for (var i = 0; i < srcs.length; i++) { if (srcs[i].src) { return String(srcs[i].src); } }
+    } catch (e) {}
+    return '';
+  }
+
+  function videoAreaOf(v) {
+    try { var r = v.getBoundingClientRect(); return r.width * r.height; } catch (e) { return 0; }
+  }
+
+  var lastVideoFailSrc = '';
+  var lastVideoFailAt = 0;
+  var nativeAskedAt = 0;
+  var nativeFallbackCount = 0;
+
+  /** 网页内核播放失败：把视频直链交给内置播放器；只有 blob: 地址时让宿主用捕获到的 m3u8/mp4 直链兜底 */
+  function reportVideoFail(v, reason) {
+    try {
+      if (isDocFullscreen()) { return; }
+      var area = videoAreaOf(v);
+      if (area < 36000) { return; } // 忽略小广告/预览小窗
+      var now = new Date().getTime();
+      var src = videoSrcOf(v);
+      if (src && src === lastVideoFailSrc && now - lastVideoFailAt < 8000) { return; }
+      lastVideoFailSrc = src;
+      lastVideoFailAt = now;
+      var title = '';
+      try { title = String(document.title || '').substring(0, 60); } catch (e0) {}
+      if (src && /^https?:/i.test(src)) {
+        nativeFallbackCount++;
+        notifyToast('网页内核不支持该视频，已用内置播放器打开');
+        native('web:player|' + encodeURIComponent(src) + '|' + encodeURIComponent(title));
+      } else if (now - nativeAskedAt > 6000) {
+        nativeAskedAt = now;
+        nativeFallbackCount++;
+        notifyToast('网页播放器不兼容，正在尝试内置播放器…');
+        native('web:neednative|1');
+      }
+    } catch (e) {}
+  }
+
+  function onMediaError(e) {
+    var t = e && e.target;
+    if (!t) { return; }
+    var tag = String(t.tagName || '').toUpperCase();
+    if (tag !== 'VIDEO') { return; }
+    var code = 0;
+    try { code = t.error ? t.error.code : 0; } catch (e0) {}
+    if (code === 2) { return; } // 网络错误交给 playVideo 重试
+    reportVideoFail(t, 'err' + code);
+  }
+
+  /** 返回当前视频的可直接播放直链（非 blob）；找不到返回 '' */
+  Q.videoSrc = function () {
+    var v = activeVideoAlive() ? activeVideo : findVideo();
+    var s = videoSrcOf(v);
+    if (s && /^https?:/i.test(s)) { return s; }
+    var vs = allQuery('video');
+    for (var i = 0; i < vs.length; i++) {
+      var s2 = videoSrcOf(vs[i]);
+      if (s2 && /^https?:/i.test(s2)) { return s2; }
+    }
+    return '';
+  };
+
+  /** 主动用内置播放器播放当前视频（手机“内置播放器”按钮 / 菜单） */
+  Q.playNative = function () {
+    var s = Q.videoSrc();
+    if (s) {
+      native('web:player|' + encodeURIComponent(s) + '|' + encodeURIComponent(String(document.title || '').substring(0, 60)));
+    } else {
+      native('web:neednative|1');
+    }
+    return '1';
+  };
+
   function reportMedia(force) {
     if (reportTimer) { window.clearTimeout(reportTimer); reportTimer = null; }
-    var v = (activeVideo && document.contains(activeVideo)) ? activeVideo : findVideo();
+    var v = activeVideoAlive() ? activeVideo : findVideo();
     var playing = false;
     if (v) {
       try { playing = !v.paused && !v.ended && v.readyState > 2; } catch (e) {}
@@ -694,6 +971,11 @@
               return;
             }
             var name = (err && err.name) ? err.name : '播放失败';
+            if (name === 'NotSupportedError') {
+              // 格式不支持：直接交给内置播放器兜底，不弹失败提示
+              try { reportVideoFail(v, 'notsup'); } catch (e9) {}
+              return;
+            }
             var m = (err && err.message) ? ('：' + err.message) : '';
             var tip = '视频播放失败（' + name + m + '）';
             notifyToast(tip.length > 48 ? tip.substring(0, 48) + '…' : tip);
@@ -1320,33 +1602,118 @@
     return null;
   }
 
+  /** 借一次“真实用户手势”：放一个隐形按钮并聚焦，宿主派发真实 Enter 点击它 → 在用户手势里强制开播。
+   *  解决“自动跳到下一集后，站点播放器必须点一下播放按钮才播”的问题（v1.1.7）。 */
+  function armPlayGesture() {
+    try {
+      var old = document.getElementById('qctvPlayArm');
+      if (old && old.parentNode) { old.parentNode.removeChild(old); }
+      var b = document.createElement('button');
+      b.id = 'qctvPlayArm';
+      b.type = 'button';
+      b.textContent = 'play';
+      b.setAttribute('aria-hidden', 'true');
+      b.style.cssText = 'position:fixed;left:0;top:0;width:6px;height:6px;opacity:0.01;padding:0;margin:0;border:0;background:#000;z-index:2147483647;';
+      b.onclick = function () {
+        try { if (b.parentNode) { b.parentNode.removeChild(b); } } catch (e) {}
+        forcePlayAll();
+      };
+      (document.body || document.documentElement).appendChild(b);
+      try { b.focus(); } catch (e0) {}
+      native('web:armplay|1');
+      window.setTimeout(function () {
+        try { if (b.parentNode) { b.parentNode.removeChild(b); } } catch (e) {}
+      }, 1600);
+    } catch (e) {}
+  }
+
+  function forcePlayAll() {
+    var v = activeVideoAlive() ? activeVideo : findVideo();
+    if (!v) { return; }
+    trySilentPlay(v);
+    var btn = findPlayButtonNearPlayer();
+    if (btn) { try { clickElement(btn); } catch (e0) {} }
+    trySilentPlay(v);
+  }
+
+  var AUTO_RESUME_MS = 45000;
+
   function waitAutoPlayAfterNext() {
+    if (autoNextResumeTimer) { window.clearTimeout(autoNextResumeTimer); autoNextResumeTimer = null; }
     var start = new Date().getTime();
+    var lastBtnClickAt = 0;
+    var lastArmAt = 0;
     function tick() {
-      if (new Date().getTime() - start > 12000) { autoNextResumeTimer = null; return; }
-      var v = findVideo();
-      if (v && !v.paused && !v.ended && v.readyState > 1) { autoNextResumeTimer = null; return; }
-      if (v && v.paused && !v.ended && v.readyState >= 1 && !v.loop) {
-        trySilentPlay(v);
-        var btn = findPlayButtonNearPlayer();
-        if (btn) { try { clickElement(btn); } catch (e0) {} }
-        trySilentPlay(v);
+      autoNextResumeTimer = null;
+      var now = new Date().getTime();
+      if (now - start > AUTO_RESUME_MS) { return; }
+      var v = activeVideoAlive() ? activeVideo : findVideo();
+      if (v && !v.paused && !v.ended && v.readyState > 1) {
+        autoNextResumed = '1';
+        autoNextLastMode = autoNextLastMode + '+auto';
+        try { window.sessionStorage.removeItem('qctvAutoNext'); } catch (e0) {}
+        return; // 已经自动播起来了
       }
-      autoNextResumeTimer = window.setTimeout(tick, 500);
+      if (!v) {
+        // 新页面还在加载播放器，继续等
+        autoNextResumeTimer = window.setTimeout(tick, 450);
+        return;
+      }
+      var rs = 0, ended = false, loop = false;
+      try { rs = v.readyState || 0; ended = !!v.ended; loop = !!v.loop; } catch (e1) {}
+      if (!ended && !loop) {
+        // ① 静默 play()：宿主已关闭“需要用户手势”，多数站点直接成功
+        trySilentPlay(v);
+        // ② 点播放按钮 / 点视频画面（很多自定义播放器监听点击切换播放）
+        if (now - lastBtnClickAt > 800) {
+          lastBtnClickAt = now;
+          var btn = findPlayButtonNearPlayer();
+          if (btn) {
+            try { clickElement(btn); } catch (e2) {}
+          } else if (rs >= 1) {
+            try {
+              if (v.paused && !ended) {
+                var r = v.getBoundingClientRect();
+                fireMouse(v, 'mousedown', r.left + r.width / 2, r.top + r.height / 2, true);
+                fireMouse(v, 'mouseup', r.left + r.width / 2, r.top + r.height / 2, true);
+                fireMouse(v, 'click', r.left + r.width / 2, r.top + r.height / 2, true);
+                try { v.click(); } catch (e3) {}
+              }
+            } catch (e4) {}
+          }
+          trySilentPlay(v);
+        }
+        // ③ 还是没播：借真实用户手势再强制开播一次
+        var stillPaused = true;
+        try { stillPaused = v.paused && !v.ended; } catch (e5) {}
+        if (stillPaused && now - lastArmAt > 2200) {
+          lastArmAt = now;
+          armPlayGesture();
+        }
+      }
+      autoNextResumeTimer = window.setTimeout(tick, 450);
     }
     tick();
   }
+
+  /** 宿主在新页面 onPageFinished 时调用：自动连播跳到新页面后自动开播（跨域名也有效） */
+  Q.resumeAutoplay = function () {
+    if (!autoNextOn) { return '0'; }
+    autoNextResumed = '1';
+    window.setTimeout(function () { waitAutoPlayAfterNext(); }, 150);
+    return '1';
+  };
 
   function startAutoNextResumeIfNeeded() {
     var ts = 0;
     try {
       var raw = window.sessionStorage.getItem('qctvAutoNext');
-      if (raw) { ts = parseInt(raw, 10) || 0; window.sessionStorage.removeItem('qctvAutoNext'); }
+      if (raw) { ts = parseInt(raw, 10) || 0; }
     } catch (e) { ts = 0; }
     var now = new Date().getTime();
-    if (ts > 0 && now - ts >= 0 && now - ts < 20000) {
+    if (ts > 0 && now - ts >= -2000 && now - ts < 30000) {
       autoNextResumed = '1';
-      window.setTimeout(function () { waitAutoPlayAfterNext(); }, 450);
+      window.setTimeout(function () { waitAutoPlayAfterNext(); }, 300);
     }
   }
 
@@ -1373,11 +1740,13 @@
         autoNextLastMode = action.mode || 'click';
         autoNextLastAt = now;
         notifyToast('已自动播放下一个');
+        // 通知宿主“刚点了下一集”：如果会跳转到新页面，宿主在新页面加载后调用 QCTV.resumeAutoplay()
+        try { native('web:autonext|1'); } catch (eN) {}
         window.setTimeout(waitAutoPlayAfterNext, 600);
         try {
           window.setTimeout(function () {
             try { window.sessionStorage.removeItem('qctvAutoNext'); } catch (e1) {}
-          }, 12000);
+          }, 30000);
         } catch (e2) {}
       }
       return;
@@ -1440,22 +1809,49 @@
     return autoNextOn ? '1' : '0';
   };
 
-  document.addEventListener('play', function (e) {
-    var t = e.target;
-    if (t && (t.tagName || '').toUpperCase() === 'VIDEO') { activeVideo = t; scheduleReport(); }
-  }, true);
-  document.addEventListener('pause', function (e) {
-    var t = e.target;
-    if (t && (t.tagName || '').toUpperCase() === 'VIDEO') { scheduleReport(); }
-  }, true);
-  document.addEventListener('ended', function (e) {
-    scheduleReport();
+  // ---------- 各文档（主文档 + 同源 iframe）统一绑定事件（v1.9） ----------
+  var boundDocs = [];
+  function onVideoEvent(e, type) {
     var t = e && e.target;
-    if (t && (t.tagName || '').toUpperCase() === 'VIDEO') {
+    if (!t || String(t.tagName || '').toUpperCase() !== 'VIDEO') { return; }
+    if (type === 'play') {
+      activeVideo = t;
+      scheduleReport();
+    } else if (type === 'pause') {
+      scheduleReport();
+    } else if (type === 'ended') {
+      scheduleReport();
       try { handleEndedVideo(t); } catch (e0) {}
     }
-  }, true);
-  document.addEventListener('loadedmetadata', function () { scheduleReport(); }, true);
+  }
+  function bindDoc(doc) {
+    if (!doc || boundDocs.indexOf(doc) >= 0) { return; }
+    boundDocs.push(doc);
+    try {
+      doc.addEventListener('touchstart', function () { armAt = new Date().getTime(); }, true);
+      doc.addEventListener('mousedown', function () { armAt = new Date().getTime(); }, true);
+      doc.addEventListener('focusin', onFocusIn, true);
+      doc.addEventListener('error', onMediaError, true);
+      doc.addEventListener('play', function (e) { onVideoEvent(e, 'play'); }, true);
+      doc.addEventListener('pause', function (e) { onVideoEvent(e, 'pause'); }, true);
+      doc.addEventListener('ended', function (e) { onVideoEvent(e, 'ended'); }, true);
+      doc.addEventListener('loadedmetadata', function () { scheduleReport(); }, true);
+      var w = null;
+      try { w = doc.defaultView; } catch (e1) {}
+      if (w && w !== window && !w.__qctvBound) {
+        w.__qctvBound = true;
+        try { w.addEventListener('fullscreenchange', function () { scheduleReport(); }); } catch (e2) {}
+        try { w.addEventListener('webkitfullscreenchange', function () { scheduleReport(); }); } catch (e3) {}
+      }
+    } catch (e4) {}
+  }
+  function scanDocs() {
+    var docs = allDocs();
+    for (var i = 0; i < docs.length; i++) { bindDoc(docs[i]); }
+  }
+  scanDocs();
+  bindDoc(document);
+
   document.addEventListener('fullscreenchange', function () { scheduleReport(); });
   document.addEventListener('webkitfullscreenchange', function () { scheduleReport(); });
 
@@ -1467,6 +1863,7 @@
   });
 
   window.setInterval(function () { reportMedia(false); }, 3000);
+  window.setInterval(function () { try { scanDocs(); } catch (e) {} }, 1500);
   window.setTimeout(function () { reportMedia(true); }, 500);
   try { startAutoNextResumeIfNeeded(); } catch (eStart) {}
 
@@ -1481,7 +1878,7 @@
   var lastSubmitKeyAt = 0;
   window.addEventListener('keydown', function (e) {
     if (!isEnterKey(e)) { return; }
-    if (e.target && e.target.id === 'qctvFsArm') { return; } // 全屏铺垫按钮：交给浏览器原生 Enter 激活
+    if (e.target && (e.target.id === 'qctvFsArm' || e.target.id === 'qctvPlayArm')) { return; } // 全屏/自动开播铺垫按钮：交给浏览器原生 Enter 激活
     var pending = (Q._pendingSubmit !== null && Q._pendingSubmit !== undefined);
     if (!active && !pending) { return; }
     e.preventDefault();
@@ -1532,22 +1929,24 @@
   });
 
   Q.diag = function () {
-    var o = { ver: '1.8', cur: cursorMode ? '1' : '0' };
+    var o = { ver: '1.9', cur: cursorMode ? '1' : '0' };
     try {
       o.an = autoNextOn ? '1' : '0';
       o.anc = autoNextCount;
       o.anf = autoNextFailCount;
       o.anm = autoNextLastMode;
       o.anr = autoNextResumed;
+      o.nf = nativeFallbackCount;
+      o.docs = allDocs().length;
       o.sc = scrollCount;
       o.scm = scrollLastMode;
       var probe = document.createElement('video');
       o.hls = probe.canPlayType('application/vnd.apple.mpegurl') || '';
       o.mse = (window.MediaSource && MediaSource.isTypeSupported && MediaSource.isTypeSupported('video/mp4; codecs="avc1.42E01E, mp4a.40.2"')) ? '1' : '0';
       o.ua = String(navigator.userAgent || '').substring(0, 100);
-      var vs = document.querySelectorAll('video');
+      var vs = allQuery('video');
       o.n = vs.length;
-      var v = (activeVideo && document.contains(activeVideo)) ? activeVideo : findVideo();
+      var v = activeVideoAlive() ? activeVideo : findVideo();
       if (v) {
         var bf = [];
         try { for (var i = 0; i < v.buffered.length && i < 2; i++) { bf.push(Math.round(v.buffered.start(i)) + '-' + Math.round(v.buffered.end(i))); } } catch (e1) {}
@@ -1567,5 +1966,5 @@
     try { return JSON.stringify(o); } catch (e4) { return ''; }
   };
 
-  Q.version = '1.8';
+  Q.version = '1.9';
 })();

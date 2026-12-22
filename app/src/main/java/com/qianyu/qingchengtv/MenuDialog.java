@@ -17,6 +17,8 @@ public final class MenuDialog {
 
         void onVideo();
 
+        void onNativePlayer();
+
         void onRemote();
 
         void onHistory();
@@ -46,6 +48,7 @@ public final class MenuDialog {
         final TextView rowZoom = root.findViewById(R.id.rowZoom);
         final TextView rowCursor = root.findViewById(R.id.rowCursor);
         final TextView rowVideo = root.findViewById(R.id.rowVideo);
+        final TextView rowNative = root.findViewById(R.id.rowNative);
         final TextView rowRemote = root.findViewById(R.id.rowRemote);
         final TextView rowHistory = root.findViewById(R.id.rowHistory);
         final TextView rowCache = root.findViewById(R.id.rowCache);
@@ -63,6 +66,7 @@ public final class MenuDialog {
             rowCursor.setText("虚拟鼠标：" + (Prefs.CURSOR_ON.equals(cm) ? "始终开启"
                     : Prefs.CURSOR_OFF.equals(cm) ? "关闭" : "自动"));
             rowVideo.setVisibility(hasVideo ? View.VISIBLE : View.GONE);
+            rowNative.setVisibility(hasVideo ? View.VISIBLE : View.GONE);
         };
 
         // 关闭按钮：顶部右侧一个（打开就能看到），底部再放一个（和视频控制等弹窗一致）
@@ -87,6 +91,10 @@ public final class MenuDialog {
         rowVideo.setOnClickListener(v -> {
             d.dismiss();
             cb.onVideo();
+        });
+        rowNative.setOnClickListener(v -> {
+            d.dismiss();
+            cb.onNativePlayer();
         });
         rowRemote.setOnClickListener(v -> {
             d.dismiss();

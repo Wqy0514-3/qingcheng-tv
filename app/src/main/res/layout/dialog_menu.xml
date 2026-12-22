@@ -95,9 +95,14 @@
             android:text="视频控制" />
 
         <TextView
+            android:id="@+id/rowNative"
+            style="@style/MenuRow"
+            android:text="内置播放器播放当前视频" />
+
+        <TextView
             android:id="@+id/rowRemote"
             style="@style/MenuRow"
-            android:text="手机扫码遥控（仅局域网）" />
+            android:text="手机扫码遥控 / 全控制（仅局域网）" />
 
         <TextView
             android:id="@+id/rowHistory"

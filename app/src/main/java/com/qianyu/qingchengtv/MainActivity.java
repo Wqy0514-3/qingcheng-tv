@@ -131,6 +131,11 @@ public class MainActivity extends Activity {
     private boolean destroyed = false;
     private int rendererCrashCount = 0;
     private long lastRendererCrashAt = 0;
+    // v1.1.7：最近捕获到的媒体直链（网页内核播不了时交给内置播放器兜底）
+    private final java.util.ArrayList<String> recentMedia = new java.util.ArrayList<>();
+    // v1.1.7：刚点了“下一集”的时间戳；新页面加载完成后据此自动开播
+    private long autoNextArmedAt = 0;
+    private long lastRemoteScrollAt = 0;
 
     // ---- 虚拟鼠标（没有连接物理鼠标时，用遥控器/手机方向键移动屏幕上的指针）----
     private boolean cursorMode = false;          // 当前网页是否启用虚拟鼠标
@@ -244,6 +249,15 @@ public class MainActivity extends Activity {
             if (webView != null) webView.onResume();
         } catch (Throwable ignored) {
         }
+        // 从内置播放器返回后，恢复虚拟鼠标与遥控状态
+        ui.postDelayed(() -> {
+            if (destroyed) return;
+            try {
+                updateCursorMode(false);
+                notifyRemote();
+            } catch (Throwable ignored) {
+            }
+        }, 150);
     }
 
     @Override
@@ -437,7 +451,8 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
-        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        // v1.1.7：允许 https 页面播放 http 视频流（很多视频站/直播源仍是 http），兼容更多视频
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setDefaultTextEncodingName("utf-8");
         s.setGeolocationEnabled(false);
@@ -525,6 +540,11 @@ public class MainActivity extends Activity {
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
             if (destroyed || view != webView) return super.shouldInterceptRequest(view, request);
+            // v1.1.7：顺便记下页面请求过的视频直链（m3u8/mp4/flv 等），供内置播放器兜底使用
+            try {
+                rememberMediaUrl(request == null || request.getUrl() == null ? null : request.getUrl().toString());
+            } catch (Throwable ignored) {
+            }
             // 桌面模式：改写主文档 HTML（viewport=1600 + 桌面身份脚本；央视域名追加原生 HLS 播放器补丁）
             try {
                 WebResourceResponse r = DesktopHtml.intercept(request, DESKTOP_UA);
@@ -577,6 +597,13 @@ public class MainActivity extends Activity {
             updateCursorMode(true);
             updateAddress(currentUrl);
             notifyRemote();
+            // v1.1.7：自动连播跳到新页面后，自动尝试开播（跨页面也能续上，不再需要手动点播放）
+            if (autoNextArmedAt > 0 && SystemClock.uptimeMillis() - autoNextArmedAt < 60000L) {
+                autoNextArmedAt = 0;
+                ui.postDelayed(() -> {
+                    if (!destroyed) evaluate("window.QCTV&&QCTV.resumeAutoplay&&QCTV.resumeAutoplay()");
+                }, 600);
+            }
             if (isHttp(currentUrl) && !currentUrl.startsWith(ERROR_BASE) && !currentUrl.startsWith("about:")
                     && !"无法打开网页".equals(currentTitle)) {
                 history.record(currentUrl, currentTitle);
@@ -1126,6 +1153,38 @@ public class MainActivity extends Activity {
                 result.confirm("ok");
                 ui.post(this::goHome);
                 return;
+            case "web:player": {
+                // 网页内核播不了该视频：带地址交给内置原生播放器
+                result.confirm("ok");
+                String[] sp = arg.split("\\|", -1);
+                final String pu = decode(sp.length > 0 ? sp[0] : "");
+                final String pt = decode(sp.length > 1 ? sp[1] : "");
+                ui.post(() -> openNativePlayer(pu, pt));
+                return;
+            }
+            case "web:neednative":
+                // 网页只有 blob: 地址（MSE/hls.js 播放器不兼容）：用最近捕获到的 m3u8/mp4 直链兜底
+                result.confirm("ok");
+                ui.post(this::openNativePlayerFromPage);
+                return;
+            case "web:autonext":
+                // 自动连播已点击“下一集”：记住时间，新页面加载完帮它自动开播
+                result.confirm("ok");
+                ui.post(() -> autoNextArmedAt = SystemClock.uptimeMillis());
+                return;
+            case "web:armplay":
+                // 自动连播后站点仍不自动播放：网页放了隐形“播放”按钮，宿主派发真实 Enter 给一次用户手势
+                result.confirm("ok");
+                ui.post(() -> ui.postDelayed(() -> {
+                    if (!destroyed && webView != null) {
+                        try {
+                            if (!webView.hasFocus() && focusZone == ZONE_WEB) webView.requestFocus();
+                            dispatchTrustedEnter();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }, 50));
+                return;
             default:
                 result.confirm("ok");
         }
@@ -1164,7 +1223,7 @@ public class MainActivity extends Activity {
         Json.put(o, "desktop", true);
         Json.put(o, "remoteOn", remote != null && remote.isRunning());
         Json.put(o, "remoteAddr", remote != null && remote.addr() != null ? remote.addr() : "");
-        Json.put(o, "version", "1.1.6");
+        Json.put(o, "version", "1.1.7");
         return o.toString();
     }
 
@@ -1201,6 +1260,25 @@ public class MainActivity extends Activity {
         String tw = lastWebToast == null ? "" : lastWebToast;
         if (tw.length() > 160) tw = tw.substring(0, 160) + "…";
         Json.put(o, "errTip", tw);
+        // v1.1.7：手机全控制需要的状态（版本、网页尺寸、当前输入弹窗、是否有可兜底的视频）
+        Json.put(o, "version", "1.1.7");
+        Json.put(o, "vw", webView != null ? webView.getWidth() : 0);
+        Json.put(o, "vh", webView != null ? webView.getHeight() : 0);
+        boolean inputShown = false, inputWeb = false;
+        String inputHint = "";
+        try {
+            InputDialog idlg = currentInput;
+            if (idlg != null && idlg.isShowing()) {
+                inputShown = true;
+                inputWeb = idlg.isWebInput();
+                inputHint = idlg.hintLabel();
+            }
+        } catch (Throwable ignored) {
+        }
+        Json.put(o, "inputOpen", inputShown);
+        Json.put(o, "inputWeb", inputWeb);
+        Json.put(o, "inputHint", inputHint == null ? "" : inputHint);
+        Json.put(o, "hasNative", hasMedia || latestMediaUrl() != null);
         return o.toString();
     }
 
@@ -1477,6 +1555,85 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ 视频控制
 
+    // ---- v1.1.7：内置播放器兜底（兼容更多视频） ----
+
+    private static boolean looksLikeMediaUrl(String u) {
+        if (u == null) return false;
+        String s = u.toLowerCase();
+        int q = s.indexOf('?');
+        String path = q >= 0 ? s.substring(0, q) : s;
+        return path.endsWith(".m3u8") || path.endsWith(".mp4") || path.endsWith(".flv")
+                || path.endsWith(".mkv") || path.endsWith(".webm") || path.endsWith(".mov")
+                || path.endsWith(".m4v") || path.endsWith(".mp3");
+    }
+
+    private void rememberMediaUrl(String u) {
+        if (u == null || !looksLikeMediaUrl(u)) return;
+        if (!(u.startsWith("http://") || u.startsWith("https://"))) return;
+        synchronized (recentMedia) {
+            recentMedia.remove(u);
+            recentMedia.add(u);
+            while (recentMedia.size() > 12) recentMedia.remove(0);
+        }
+    }
+
+    private String latestMediaUrl() {
+        synchronized (recentMedia) {
+            return recentMedia.isEmpty() ? null : recentMedia.get(recentMedia.size() - 1);
+        }
+    }
+
+    private boolean isPlayableMediaUrl(String u) {
+        if (u == null) return false;
+        String s = u.trim();
+        return s.startsWith("http://") || s.startsWith("https://");
+    }
+
+    private void openNativePlayer(String url, String title) {
+        if (destroyed) return;
+        if (!isPlayableMediaUrl(url)) {
+            openNativePlayerFromPage();
+            return;
+        }
+        try {
+            DialogCursor.dismissAll();
+        } catch (Throwable ignored) {
+        }
+        cancelCursorHold();
+        try {
+            if (videoDialog != null) videoDialog.dismiss();
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (currentInput != null) currentInput.dismiss();
+        } catch (Throwable ignored) {
+        }
+        String t = title == null || title.trim().isEmpty() ? currentTitle : title.trim();
+        PlayerActivity.play(this, url.trim(), currentUrl, t);
+        toast("已用内置播放器打开");
+    }
+
+    /** 从当前页面的 video 元素（或最近捕获到的 m3u8/mp4 直链）启动内置播放器 */
+    private void openNativePlayerFromPage() {
+        if (destroyed || webView == null) return;
+        final String fallback = latestMediaUrl();
+        try {
+            webView.evaluateJavascript("window.QCTV&&QCTV.videoSrc?QCTV.videoSrc():''", v -> {
+                if (destroyed) return;
+                String src = jsonToStr(v);
+                if (isPlayableMediaUrl(src)) {
+                    openNativePlayer(src, currentTitle);
+                } else if (fallback != null) {
+                    openNativePlayer(fallback, currentTitle);
+                } else {
+                    toast("当前页面没有检测到可播放的视频地址");
+                }
+            });
+        } catch (Throwable t) {
+            if (fallback != null) openNativePlayer(fallback, currentTitle);
+        }
+    }
+
     private void mediaCmd(String cmd) {
         if (webView == null) return;
         if ("fullscreen".equals(cmd)) {
@@ -1571,7 +1728,9 @@ public class MainActivity extends Activity {
             if (currentInput == dlg) currentInput = null;
             voice.cancel();
             restoreFocus();
+            notifyRemote();
         };
+        notifyRemote();
         if (autoVoice) requestVoice(dlg);
     }
 
@@ -1597,7 +1756,9 @@ public class MainActivity extends Activity {
             if (currentInput == dlg) currentInput = null;
             voice.cancel();
             restoreFocus();
+            notifyRemote();
         };
+        notifyRemote();
     }
 
     private void requestVoice(final InputDialog dlg) {
@@ -1655,10 +1816,15 @@ public class MainActivity extends Activity {
         if (currentInput != null) {
             voice.cancel();
         }
-        MenuDialog.show(this, prefs, hasMedia, new MenuDialog.Callback() {
+        MenuDialog.show(this, prefs, hasMedia || latestMediaUrl() != null, new MenuDialog.Callback() {
             @Override
             public void onEngine(SearchEngine e) {
                 setEngine(e, true);
+            }
+
+            @Override
+            public void onNativePlayer() {
+                openNativePlayerFromPage();
             }
 
             @Override
@@ -1735,6 +1901,13 @@ public class MainActivity extends Activity {
         root.findViewById(R.id.btnVVolDown).setOnClickListener(v -> adjustVolume(-1));
         root.findViewById(R.id.btnVVolUp).setOnClickListener(v -> adjustVolume(1));
         root.findViewById(R.id.btnVMute).setOnClickListener(v -> mediaCmd("mute"));
+        View nativeBtn = root.findViewById(R.id.btnVNative);
+        if (nativeBtn != null) {
+            nativeBtn.setOnClickListener(v -> {
+                d.dismiss();
+                openNativePlayerFromPage();
+            });
+        }
         View close = root.findViewById(R.id.btnVClose);
         close.setOnClickListener(v -> d.dismiss());
         d.setOnDismissListener(di -> {
@@ -2590,10 +2763,152 @@ public class MainActivity extends Activity {
             case "mute":
                 mediaCmd("mute");
                 break;
+            // ---- v1.1.7：手机全控制新增指令 ----
+            case "menu":
+                openMenu();
+                break;
+            case "voice":
+                openOmniboxDialog(true);
+                break;
+            case "history":
+                openHistoryDialog();
+                break;
+            case "native":
+                openNativePlayerFromPage();
+                break;
+            case "webinput": {
+                // 手机端把文字填进电视当前网页输入框 / 当前输入弹窗（支持中文）
+                String raw = value == null ? "" : value;
+                String text;
+                boolean submit = false;
+                try {
+                    JSONObject j = new JSONObject(raw);
+                    text = j.optString("text", "");
+                    submit = j.optBoolean("submit", false);
+                } catch (Throwable t) {
+                    text = raw;
+                }
+                applyRemoteText(text, submit);
+                break;
+            }
+            case "pointer": {
+                // 手机触控板拖动：相对移动电视上的虚拟鼠标
+                String[] sp = (value == null ? "" : value).split(",");
+                try {
+                    float dx = Float.parseFloat(sp[0].trim());
+                    float dy = sp.length > 1 ? Float.parseFloat(sp[1].trim()) : 0f;
+                    remotePointerMove(dx, dy);
+                } catch (Throwable ignored) {
+                }
+                break;
+            }
+            case "tap":
+                remoteTap();
+                break;
+            case "scroll": {
+                // 手机触控板双指滚动：按指针位置滚动页面 / 弹窗内部滚动容器
+                String[] sp = (value == null ? "" : value).split(",");
+                try {
+                    float dx = Float.parseFloat(sp[0].trim());
+                    float dy = sp.length > 1 ? Float.parseFloat(sp[1].trim()) : 0f;
+                    remoteScroll(dx, dy);
+                } catch (Throwable ignored) {
+                }
+                break;
+            }
             default:
                 break;
         }
         notifyRemote();
+    }
+
+    /** 手机输入的文字：优先填进电视当前打开的输入弹窗，否则直接填进网页最近点过的输入框 */
+    private void applyRemoteText(String text, boolean submit) {
+        if (destroyed) return;
+        final String t = text == null ? "" : text;
+        InputDialog dlg = currentInput;
+        if (dlg != null && dlg.isShowing()) {
+            try {
+                dlg.submitExternal(t, submit);
+                toast("手机输入：已填入" + (dlg.isWebInput() && submit ? "并提交" : ""));
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (webView == null) return;
+        String js = "window.QCTV&&QCTV.applyText?QCTV.applyText(" + JSONObject.quote(t) + "," + (submit ? "true" : "false") + "):'0'";
+        webView.evaluateJavascript(js, v -> {
+            if (destroyed) return;
+            String r = jsonToStr(v);
+            if ("0".equals(r) || r.isEmpty()) {
+                toast("没有找到网页输入框：请先在电视上点一下要输入的位置");
+            } else {
+                toast(submit ? "手机输入：已填入并提交" : "手机输入：已填入");
+            }
+        });
+    }
+
+    /** 手机触控板拖动：按手指位移移动电视上的虚拟鼠标（没开虚拟鼠标时自动切到“始终开启”） */
+    private void remotePointerMove(float dx, float dy) {
+        if (webView == null || destroyed || isFullscreen) return;
+        if (!cursorMode || cursorView == null) {
+            prefs.setCursorMode(Prefs.CURSOR_ON);
+            updateCursorMode(true);
+            if (!cursorMode || cursorView == null) return;
+        }
+        int w = webView.getWidth(), h = webView.getHeight();
+        if (w <= 0 || h <= 0) return;
+        int cs = ensureCursorSize();
+        if (!cursorPositioned) centerCursor();
+        int offY = webOffsetY();
+        float minX = cursorHotX, maxX = w - cs + cursorHotX;
+        float minY = cursorHotY - offY, maxY = h - cs + cursorHotY;
+        cursorX = clampf(cursorX + dx, minX, maxX);
+        cursorY = clampf(cursorY + dy, minY, maxY);
+        applyCursorPosition();
+        if (cursorY < -0.5f) {
+            updateTopHoverFromCursor(false);
+        } else {
+            if (cursorInTopbar) updateTopHoverFromCursor(false);
+            sendHover();
+        }
+    }
+
+    private void remoteTap() {
+        if (webView == null || destroyed || isFullscreen) return;
+        if (!cursorMode || cursorView == null) {
+            remoteOk();
+            return;
+        }
+        if (!cursorPositioned) centerCursor();
+        cursorClick();
+    }
+
+    private void remoteScroll(float dx, float dy) {
+        if (webView == null || destroyed || isFullscreen) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastRemoteScrollAt < 90) return;
+        lastRemoteScrollAt = now;
+        int w = webView.getWidth(), h = webView.getHeight();
+        if (w <= 0 || h <= 0) return;
+        float s = webScale();
+        if (s <= 0.05f) s = 1f;
+        float px = (cursorMode && cursorPositioned) ? clampf(cursorX, 1f, w - 1f) : w * 0.5f;
+        float py = (cursorMode && cursorPositioned && cursorY >= 0f) ? clampf(cursorY, 1f, h - 1f) : h * 0.5f;
+        final float cssX = px / s;
+        final float cssY = py / s;
+        final float sdx = dx, sdy = dy;
+        try {
+            String js = "window.QCTV&&QCTV.scrollAt?QCTV.scrollAt(" + cssX + "," + cssY + "," + sdx + "," + sdy + "):'0'";
+            webView.evaluateJavascript(js, v -> {
+                if (destroyed || webView == null) return;
+                String r = jsonToStr(v);
+                if ("1".equals(r) || "2".equals(r) || "3".equals(r)) return;
+                if (Math.abs(sdy) >= Math.abs(sdx)) remoteSwipe(sdy >= 0 ? "down" : "up");
+                else remoteSwipe(sdx >= 0 ? "right" : "left");
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     private void remoteNav(String dir) {

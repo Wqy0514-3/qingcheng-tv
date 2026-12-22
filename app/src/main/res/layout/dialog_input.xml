@@ -93,6 +93,13 @@
             android:layout_weight="1" />
 
         <TextView
+            android:id="@+id/btnInputFill"
+            style="@style/DlgBtn.Ghost"
+            android:layout_marginStart="8dp"
+            android:text="仅填入"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/btnInputCancel"
             style="@style/DlgBtn.Ghost"
             android:layout_marginStart="8dp"
