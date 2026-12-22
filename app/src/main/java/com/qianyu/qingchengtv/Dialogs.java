@@ -20,6 +20,7 @@ final class Dialogs {
 
     private static final String TAG_LAYER = "qctv_dialog_layer";
     private static final String TAG_CURSOR = "qctv_dialog_cursor";
+    private static final String TAG_HINT = "qctv_dialog_cursor_hint";
 
     static int dp(Activity act, int v) {
         return Math.round(v * act.getResources().getDisplayMetrics().density);
@@ -54,6 +55,24 @@ final class Dialogs {
         FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                 dp(act, 44), dp(act, 44), Gravity.TOP | Gravity.START);
         layer.addView(cursor, clp);
+
+        // v1.1.8：弹窗内鼠标 10 秒无操作隐藏后的小提示条（右下角，按任意键唤回鼠标）
+        TextView hint = new TextView(act);
+        hint.setTag(TAG_HINT);
+        hint.setText("● 鼠标已隐藏 · 按任意键显示");
+        hint.setTextColor(0xFFD6E8E6);
+        hint.setTextSize(12f);
+        hint.setPadding(dp(act, 10), dp(act, 5), dp(act, 10), dp(act, 5));
+        hint.setBackgroundResource(R.drawable.bg_hud);
+        hint.setClickable(false);
+        hint.setFocusable(false);
+        hint.setVisibility(View.GONE);
+        hint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams hlp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.END);
+        hlp.setMargins(dp(act, 12), dp(act, 8), dp(act, 12), dp(act, 8));
+        layer.addView(hint, hlp);
 
         d.setContentView(layer);
         d.setCanceledOnTouchOutside(false);
@@ -102,8 +121,9 @@ final class Dialogs {
                 View dv = d.getWindow().getDecorView();
                 View layer = dv.findViewWithTag(TAG_LAYER);
                 View cursor = dv.findViewWithTag(TAG_CURSOR);
+                TextView hint = dv.findViewWithTag(TAG_HINT);
                 if (layer instanceof FrameLayout && cursor instanceof ImageView) {
-                    DialogCursor.attach((MainActivity) act, d, (FrameLayout) layer, (ImageView) cursor);
+                    DialogCursor.attach((MainActivity) act, d, (FrameLayout) layer, (ImageView) cursor, hint);
                 }
             }
         } catch (Throwable ignored) {

@@ -101,6 +101,7 @@ public class MainActivity extends Activity {
     private ImageView btnRemote;
     private ImageView btnMenu;
     private ImageView cursorView;
+    private TextView cursorHintView;
     private View btnAddress;
     private View toolbar;
     private View[] topButtons;
@@ -145,6 +146,9 @@ public class MainActivity extends Activity {
     private String lastWebToast = "";            // 网页最近一次提示（视频播放失败原因等）
     private boolean cursorPositioned = false;    // 是否已经放到过画面中间
     private boolean dialogShowing = false;       // 是否有青橙TV弹窗正在显示（显示时隐藏活动页光标，改由弹窗内光标接管）
+    // v1.1.8：虚拟鼠标 10 秒没有操作自动隐藏（屏幕右下角保留小提示条，任意按键/触摸/手机遥控立即恢复）
+    private boolean cursorIdleHidden = false;
+    private static final long CURSOR_IDLE_HIDE_MS = 10000L;
     private float cursorX = 0f, cursorY = 0f;    // 指针热点（箭头尖端）坐标，相对 WebView 左上角
     private float cursorHotX = 0f, cursorHotY = 0f;
     private int cursorSize = 0;
@@ -152,6 +156,45 @@ public class MainActivity extends Activity {
     private long cursorHoldStart = 0;
     private long lastCursorScroll = 0;
     private long lastHoverAt = 0;
+    /** 10 秒无鼠标操作：隐藏网页区指针（以及弹窗内指针），并显示"鼠标已隐藏"小提示 */
+    private final Runnable cursorIdleTask = new Runnable() {
+        @Override
+        public void run() {
+            if (destroyed || !cursorMode || isFullscreen) return;
+            if (cursorView == null) return;
+            boolean baseVisible = cursorView.getVisibility() == View.VISIBLE;
+            boolean dialogVisible = DialogCursor.hasDialogs();
+            if (!baseVisible && !dialogVisible) return;
+            cursorIdleHidden = true;
+            applyBaseCursorVisibility();
+            DialogCursor.setIdleHiddenAll(true);
+            notifyRemote();
+        }
+    };
+    /** 兜底巡检（v1.1.8）：每隔 700ms 校正一次鼠标/弹窗/全屏状态，保证箭头在任何情况下丢失都会自动恢复 */
+    private final Runnable cursorWatchdog = new Runnable() {
+        @Override
+        public void run() {
+            if (destroyed) return;
+            try {
+                ensureCursorPresent();
+            } catch (Throwable ignored) {
+            }
+            ui.postDelayed(this, 700);
+        }
+    };
+    /** 页面加载兜底检查：即使收不到 onPageFinished，也要把鼠标找回来 */
+    private final Runnable pageCursorCheck = new Runnable() {
+        @Override
+        public void run() {
+            if (destroyed) return;
+            try {
+                ensureCursorPresent();
+                notifyRemote();
+            } catch (Throwable ignored) {
+            }
+        }
+    };
     private final Runnable cursorRepeat = new Runnable() {
         @Override
         public void run() {
@@ -254,10 +297,14 @@ public class MainActivity extends Activity {
             if (destroyed) return;
             try {
                 updateCursorMode(false);
+                ensureCursorPresent();
+                onCursorActivity();
                 notifyRemote();
             } catch (Throwable ignored) {
             }
         }, 150);
+        ui.removeCallbacks(cursorWatchdog);
+        ui.postDelayed(cursorWatchdog, 700);
     }
 
     @Override
@@ -372,6 +419,7 @@ public class MainActivity extends Activity {
         btnAddress = findViewById(R.id.btnAddress);
         toolbar = findViewById(R.id.toolbar);
         cursorView = findViewById(R.id.mouseCursor);
+        cursorHintView = findViewById(R.id.cursorHint);
     }
 
     private void setupSystemUi() {
@@ -573,8 +621,18 @@ public class MainActivity extends Activity {
             videoDiag = "";
             lastWebToast = "";
             cancelCursorHold();
-            cursorPositioned = false;
-            if (cursorView != null) cursorView.setVisibility(View.GONE);
+            // v1.1.8：页面开始加载时不再隐藏指针（部分跳转/重定向收不到 onPageFinished，会把鼠标永久弄丢）：
+            // 保留当前位置，交给 onPageFinished 与巡检定时器校正；若正在视频全屏时发生跳转，先收掉全屏状态。
+            if (isFullscreen) {
+                try { cleanupCustomView(); } catch (Throwable ignored) {}
+            }
+            if (cursorMode) {
+                ensureCursorSize();
+                if (!cursorPositioned) centerCursor();
+                applyBaseCursorVisibility();
+            }
+            ui.removeCallbacks(pageCursorCheck);
+            ui.postDelayed(pageCursorCheck, 1600);
             if (url != null && !url.isEmpty() && !url.startsWith("about:")) currentUrl = url;
             progress.setVisibility(View.VISIBLE);
             progress.setProgress(5);
@@ -816,6 +874,10 @@ public class MainActivity extends Activity {
             customView = view;
             customViewCallback = callback;
             isFullscreen = true;
+            cursorIdleHidden = false;
+            ui.removeCallbacks(cursorIdleTask);
+            updateCursorHint();
+            DialogCursor.setIdleHiddenAll(false);
             showHudTemporarily();
             notifyRemote();
         }
@@ -1223,7 +1285,7 @@ public class MainActivity extends Activity {
         Json.put(o, "desktop", true);
         Json.put(o, "remoteOn", remote != null && remote.isRunning());
         Json.put(o, "remoteAddr", remote != null && remote.addr() != null ? remote.addr() : "");
-        Json.put(o, "version", "1.1.7");
+        Json.put(o, "version", "1.1.8");
         return o.toString();
     }
 
@@ -1261,9 +1323,14 @@ public class MainActivity extends Activity {
         if (tw.length() > 160) tw = tw.substring(0, 160) + "…";
         Json.put(o, "errTip", tw);
         // v1.1.7：手机全控制需要的状态（版本、网页尺寸、当前输入弹窗、是否有可兜底的视频）
-        Json.put(o, "version", "1.1.7");
+        Json.put(o, "version", "1.1.8");
         Json.put(o, "vw", webView != null ? webView.getWidth() : 0);
         Json.put(o, "vh", webView != null ? webView.getHeight() : 0);
+        // v1.1.8：鼠标实际显示状态 / 是否因空闲被隐藏 / 是否有弹窗打开
+        boolean cursorShown = cursorView != null && cursorView.getVisibility() == View.VISIBLE;
+        Json.put(o, "cursorShown", cursorShown);
+        Json.put(o, "cursorIdle", cursorIdleHidden);
+        Json.put(o, "dialogOpen", dialogShowing);
         boolean inputShown = false, inputWeb = false;
         String inputHint = "";
         try {
@@ -1299,9 +1366,20 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ 遥控器按键
 
     @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev != null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            try { onCursorActivity(); } catch (Throwable ignored) {}
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int code = event.getKeyCode();
         int action = event.getAction();
+        if (action == KeyEvent.ACTION_DOWN) {
+            try { onCursorActivity(); } catch (Throwable ignored) {}
+        }
 
         if (code == KeyEvent.KEYCODE_BACK) {
             if (action == KeyEvent.ACTION_UP && !event.isCanceled()) onBackPressed();
@@ -1710,7 +1788,11 @@ public class MainActivity extends Activity {
         isFullscreen = false;
         try { if (hud != null) hud.setVisibility(View.GONE); } catch (Throwable ignored) {}
         notifyRemote();
-        if (!destroyed) updateCursorMode(false);
+        if (!destroyed) {
+            updateCursorMode(false);
+            ensureCursorPresent();
+            onCursorActivity();
+        }
     }
 
     // ------------------------------------------------------------------ 对话框
@@ -1970,6 +2052,8 @@ public class MainActivity extends Activity {
             if (im != null) im.registerInputDeviceListener(inputDeviceListener, ui);
         } catch (Throwable ignored) {
         }
+        ui.removeCallbacks(cursorWatchdog);
+        ui.postDelayed(cursorWatchdog, 700);
     }
 
     /** 当前是不是电视设备（电视上不少机型会自带一个从不产生移动事件的“幽灵鼠标”输入设备） */
@@ -2145,26 +2229,47 @@ public class MainActivity extends Activity {
     }
 
     private void applyBaseCursorVisibility() {
-        if (cursorView == null) return;
-        boolean show = cursorMode && cursorPositioned && !isFullscreen && !dialogShowing;
-        cursorView.setVisibility(show ? View.VISIBLE : View.GONE);
+        // v1.1.8：加入"10 秒无操作自动隐藏"状态；其余条件不变
+        boolean show = cursorMode && cursorPositioned && !isFullscreen && !dialogShowing
+                && !cursorIdleHidden && cursorView != null && !destroyed;
+        if (cursorView != null) {
+            int vis = show ? View.VISIBLE : View.GONE;
+            if (cursorView.getVisibility() != vis) cursorView.setVisibility(vis);
+            if (show) cursorView.setAlpha(1f);
+        }
+        updateCursorHint();
+    }
+
+    /** 鼠标隐藏后的小提示条：只在"指针因 10 秒无操作被隐藏"且不在全屏/弹窗时显示 */
+    private void updateCursorHint() {
+        if (cursorHintView == null) return;
+        boolean show = cursorMode && cursorIdleHidden && !isFullscreen && !dialogShowing && !destroyed;
+        int vis = show ? View.VISIBLE : View.GONE;
+        if (cursorHintView.getVisibility() != vis) cursorHintView.setVisibility(vis);
+        if (show) {
+            try { cursorHintView.bringToFront(); } catch (Throwable ignored) {}
+        }
+    }
+
+    /** 当前是否应该启用网页区虚拟鼠标（不改变状态，只做计算） */
+    private boolean wantCursorMode() {
+        if (prefs == null) return false;
+        String cm = prefs.cursorMode();
+        if (Prefs.CURSOR_ON.equals(cm)) {
+            // 用户手动选择“始终开启”：所有页面（包括首页）都显示虚拟鼠标箭头
+            return true;
+        } else if (Prefs.CURSOR_OFF.equals(cm)) {
+            return false;
+        }
+        // 自动：没接真正在用的物理鼠标且不在内置首页时显示（首页保持焦点框导航）
+        // 电视上即使系统里挂着一个从不移动的“幽灵鼠标设备”，也照常显示虚拟鼠标
+        return !hasEffectivePhysicalMouse() && !isHomeUrl(currentUrl);
     }
 
     /** 计算当前页面是否该启用虚拟鼠标，并同步指针显示与网页脚本状态 */
     private void updateCursorMode(boolean resetPos) {
         if (destroyed || webView == null) return;
-        String cm = prefs.cursorMode();
-        boolean want;
-        if (Prefs.CURSOR_ON.equals(cm)) {
-            // 用户手动选择“始终开启”：所有页面（包括首页）都显示虚拟鼠标箭头
-            want = true;
-        } else if (Prefs.CURSOR_OFF.equals(cm)) {
-            want = false;
-        } else {
-            // 自动：没接真正在用的物理鼠标且不在内置首页时显示（首页保持焦点框导航）
-            // 电视上即使系统里挂着一个从不移动的“幽灵鼠标设备”，也照常显示虚拟鼠标
-            want = !hasEffectivePhysicalMouse() && !isHomeUrl(currentUrl);
-        }
+        boolean want = wantCursorMode();
         boolean changed = false;
         if (want != cursorMode) {
             cursorMode = want;
@@ -2180,14 +2285,85 @@ public class MainActivity extends Activity {
             }
             evaluate("window.QCTV&&QCTV.setCursorMode&&QCTV.setCursorMode(true);"
                     + "window.QCTV&&QCTV.setActive&&QCTV.setActive(false)");
+            scheduleCursorIdle();
         } else {
             cancelCursorHold();
+            cursorIdleHidden = false;
+            ui.removeCallbacks(cursorIdleTask);
+            DialogCursor.setIdleHiddenAll(false);
             applyBaseCursorVisibility();
             evaluate("window.QCTV&&QCTV.setCursorMode&&QCTV.setCursorMode(false);"
                     + "window.QCTV&&QCTV.setActive&&QCTV.setActive(" + (focusZone == ZONE_WEB) + ")");
         }
         DialogCursor.refreshAll(this);
         if (changed) notifyRemote();
+    }
+
+    /** 任何按键 / 触摸 / 手机遥控操作都调用：立即唤回被自动隐藏的鼠标，并重新计时 10 秒 */
+    void onCursorActivity() {
+        if (destroyed) return;
+        if (cursorIdleHidden) {
+            cursorIdleHidden = false;
+            DialogCursor.setIdleHiddenAll(false);
+            applyBaseCursorVisibility();
+            notifyRemote();
+        }
+        scheduleCursorIdle();
+    }
+
+    private void scheduleCursorIdle() {
+        ui.removeCallbacks(cursorIdleTask);
+        if (!destroyed && cursorMode && !isFullscreen) {
+            ui.postDelayed(cursorIdleTask, CURSOR_IDLE_HIDE_MS);
+        }
+    }
+
+    /**
+     * v1.1.8 兜底巡检：把 弹窗/全屏/指针位置/显示状态 拉回正常。
+     * 解决电视端"用着用着鼠标就不见了"：无论是页面跳转没收到 onPageFinished、
+     * 弹窗关闭回调丢失（dialogShowing 卡在 true）、全屏退出异常（isFullscreen 卡在 true），
+     * 还是指针被意外隐藏/移出屏幕，都能在 1 秒内自动恢复。
+     */
+    private void ensureCursorPresent() {
+        if (destroyed || webView == null || prefs == null) return;
+        boolean dialogs = DialogCursor.hasDialogs();
+        if (dialogs != dialogShowing) dialogShowing = dialogs;
+        if (isFullscreen && (customView == null || fullscreenContainer == null
+                || fullscreenContainer.getVisibility() != View.VISIBLE)) {
+            isFullscreen = false;
+            try { if (hud != null) hud.setVisibility(View.GONE); } catch (Throwable ignored) {}
+            notifyRemote();
+        }
+        boolean want = wantCursorMode();
+        if (want != cursorMode) updateCursorMode(false);
+        if (cursorMode && !isFullscreen && cursorView != null) {
+            int w = webView.getWidth(), h = webView.getHeight();
+            if (w > 0 && h > 0) {
+                ensureCursorSize();
+                if (!cursorPositioned) centerCursor();
+                else clampCursorToBounds();
+            }
+        }
+        applyBaseCursorVisibility();
+        DialogCursor.refreshAll(this);
+    }
+
+    /** 屏幕分辨率/网页区尺寸变化后，把指针夹回可见范围内 */
+    private void clampCursorToBounds() {
+        if (webView == null || cursorView == null) return;
+        int w = webView.getWidth(), h = webView.getHeight();
+        if (w <= 0 || h <= 0) return;
+        int cs = ensureCursorSize();
+        int offY = webOffsetY();
+        float minX = cursorHotX, maxX = Math.max(minX, w - cs + cursorHotX);
+        float minY = cursorHotY - offY, maxY = Math.max(minY, h - cs + cursorHotY);
+        float nx = clampf(cursorX, minX, maxX);
+        float ny = clampf(cursorY, minY, maxY);
+        if (nx != cursorX || ny != cursorY) {
+            cursorX = nx;
+            cursorY = ny;
+            applyCursorPosition();
+        }
     }
 
     private int ensureCursorSize() {
@@ -2347,6 +2523,7 @@ public class MainActivity extends Activity {
     /** 按方向键移动虚拟鼠标：可上移到顶栏按钮；在网页边缘继续按同方向则滑动页面 */
     private void moveCursor(int keyCode, float mult) {
         if (webView == null || cursorView == null) return;
+        onCursorActivity();
         int w = webView.getWidth(), h = webView.getHeight();
         if (w <= 0 || h <= 0) return;
         int cs = ensureCursorSize();
@@ -2606,6 +2783,7 @@ public class MainActivity extends Activity {
     /** 在指针位置模拟一次真实点击：顶栏按钮直接触发原生点击；网页内用真实触摸点击 */
     private void cursorClick() {
         if (webView == null || cursorView == null || !cursorMode) return;
+        onCursorActivity();
         cancelCursorHold();
         if (webView.getWidth() <= 0 || webView.getHeight() <= 0) return;
         if (!cursorPositioned) centerCursor();
@@ -2667,6 +2845,7 @@ public class MainActivity extends Activity {
 
     private void handleRemoteCommand(String action, String value) {
         if (destroyed) return;
+        onCursorActivity();
         if (webView == null && !"back".equals(action)) return;
         switch (action) {
             case "back":
@@ -2725,6 +2904,19 @@ public class MainActivity extends Activity {
                 String label = Prefs.CURSOR_ON.equals(next) ? "始终开启"
                         : Prefs.CURSOR_OFF.equals(next) ? "关闭" : "自动";
                 toast("手机遥控：虚拟鼠标" + label);
+                break;
+            }
+            case "showcursor": {
+                // v1.1.8：唤出被自动隐藏的鼠标，并把指针定位到屏幕中央
+                cursorIdleHidden = false;
+                DialogCursor.setIdleHiddenAll(false);
+                if (cursorMode) {
+                    centerCursor();
+                }
+                applyBaseCursorVisibility();
+                DialogCursor.refreshAll(this);
+                onCursorActivity();
+                notifyRemote();
                 break;
             }
             case "swipe":

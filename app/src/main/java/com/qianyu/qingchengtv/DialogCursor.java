@@ -12,6 +12,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ScrollView;
+import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -28,6 +29,7 @@ final class DialogCursor {
         final Dialog dialog;
         final FrameLayout layer;
         final ImageView cursor;
+        final TextView hint;
         final Handler handler = new Handler(Looper.getMainLooper());
         int size = 0;
         float hotX = 0f, hotY = 0f;
@@ -48,17 +50,29 @@ final class DialogCursor {
             }
         };
 
-        Session(MainActivity act, Dialog dialog, FrameLayout layer, ImageView cursor) {
+        Session(MainActivity act, Dialog dialog, FrameLayout layer, ImageView cursor, TextView hint) {
             this.act = act;
             this.dialog = dialog;
             this.layer = layer;
             this.cursor = cursor;
+            this.hint = hint;
         }
     }
 
     private static final LinkedHashMap<Dialog, Session> SESSIONS = new LinkedHashMap<>();
+    /** v1.1.8：弹窗内鼠标也跟随"10 秒无操作自动隐藏"；隐藏时弹窗右下角显示小提示条 */
+    private static boolean idleHiddenAll = false;
 
-    static void attach(MainActivity act, Dialog dialog, FrameLayout layer, ImageView cursor) {
+    static void setIdleHiddenAll(boolean hidden) {
+        idleHiddenAll = hidden;
+        for (Session s : new ArrayList<>(SESSIONS.values())) {
+            if (s == null || s.detached) continue;
+            if (hidden) cancelHold(s);
+            try { refreshAll(s.act); } catch (Throwable ignored) {}
+        }
+    }
+
+    static void attach(MainActivity act, Dialog dialog, FrameLayout layer, ImageView cursor, TextView hint) {
         if (act == null || dialog == null || layer == null || cursor == null) return;
         if (act.isFinishing() || act.isDestroyed()) return;
         if (SESSIONS.containsKey(dialog)) return;
@@ -67,7 +81,7 @@ final class DialogCursor {
         cursor.setFocusable(false);
         cursor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         cursor.setVisibility(View.GONE);
-        final Session s = new Session(act, dialog, layer, cursor);
+        final Session s = new Session(act, dialog, layer, cursor, hint);
         SESSIONS.put(dialog, s);
         layer.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (s.detached) return;
@@ -108,6 +122,10 @@ final class DialogCursor {
         }
         if (s.act != null && !s.act.isFinishing() && !s.act.isDestroyed()) {
             s.act.setDialogShowing(top() != null);
+            if (top() == null) {
+                idleHiddenAll = false;
+                try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
+            }
         }
     }
 
@@ -137,7 +155,7 @@ final class DialogCursor {
                 showing = s.dialog.isShowing();
             } catch (Throwable ignored) {
             }
-            boolean show = showing && active;
+            boolean show = showing && active && !idleHiddenAll;
             if (show) {
                 ensureSize(s);
                 if (!s.positioned) centerIfNeeded(s);
@@ -149,6 +167,14 @@ final class DialogCursor {
             int vis = show ? View.VISIBLE : View.GONE;
             if (s.cursor.getVisibility() != vis) s.cursor.setVisibility(vis);
             s.visible = show;
+            if (s.hint != null) {
+                boolean showHint = showing && active && idleHiddenAll;
+                int hv = showHint ? View.VISIBLE : View.GONE;
+                if (s.hint.getVisibility() != hv) s.hint.setVisibility(hv);
+                if (showHint) {
+                    try { s.hint.bringToFront(); } catch (Throwable ignored) {}
+                }
+            }
         }
         act.setDialogShowing(top() != null);
     }
@@ -209,6 +235,9 @@ final class DialogCursor {
         Session s = SESSIONS.get(dialog);
         if (s == null || s.detached || !s.act.isDialogCursorActive()) return false;
         int action = event.getAction();
+        if (action == KeyEvent.ACTION_DOWN) {
+            try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
+        }
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_UP:
             case KeyEvent.KEYCODE_DPAD_DOWN:
@@ -248,6 +277,7 @@ final class DialogCursor {
     }
 
     private static void moveByDir(Session s, int keyCode, float mult) {
+        try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
         int w = s.layer.getWidth(), h = s.layer.getHeight();
         if (w <= 0 || h <= 0) {
             s.layer.post(() -> {
@@ -325,6 +355,7 @@ final class DialogCursor {
 
     private static void click(Session s) {
         if (!s.visible) return;
+        try { s.act.onCursorActivity(); } catch (Throwable ignored) {}
         s.cursor.setScaleX(0.82f);
         s.cursor.setScaleY(0.82f);
         s.cursor.postDelayed(() -> {
