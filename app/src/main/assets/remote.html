@@ -24,11 +24,14 @@
   .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
   .badge { font-size: 11px; color: #9fc4c4; background: #12333b; padding: 3px 8px; border-radius: 99px; }
   .badge.on { color: #07171b; background: #19b8b0; font-weight: bold; }
-  .badge.warn { color: #1b0e05; background: #ff8a3d; font-weight: bold; }
   .sub { font-size: 12px; color: #9fb8b8; margin: 8px 0 5px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
   .hint { font-size: 11px; color: #ffb36b; text-align: right; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   input[type=text] { width: 100%; height: 48px; font-size: 18px; color: #eaf6f4; background: #08191e; border: 1px solid #25535e; border-radius: 10px; padding: 0 12px; outline: none; }
   input[type=text]:focus { border-color: #ff8a3d; }
+  .inputRow { display: flex; gap: 8px; align-items: stretch; }
+  .inputRow input[type=text] { flex: 1; min-width: 0; }
+  .sideBtn { -webkit-appearance: none; appearance: none; flex: none; width: 64px; border: 1px solid #1d4650; border-radius: 10px; background: #12333a; color: #cfe6e4; font-size: 13px; cursor: pointer; touch-action: manipulation; user-select: none; }
+  .sideBtn:active { background: #1b4a54; transform: scale(0.98); }
   .btn { -webkit-appearance: none; appearance: none; width: 100%; height: 46px; border: 1px solid #1d4650; border-radius: 11px; background: #12333a; color: #eaf6f4; font-size: 15px; font-weight: 500; cursor: pointer; touch-action: manipulation; user-select: none; }
   .btn:active { background: #1b4a54; transform: scale(0.98); }
   .btn.primary { background: #ff8a3d; border-color: #ff8a3d; color: #1b0e05; font-weight: bold; }
@@ -40,16 +43,25 @@
   .row4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
   .row4 .btn, .row3 .btn { height: 42px; font-size: 13px; padding: 0 4px; }
   .chip.on { background: #19b8b0; border-color: #19b8b0; color: #07171b; font-weight: bold; }
-  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 64px); gap: 8px; }
-  .dpad .btn { height: 100%; font-size: 26px; }
+  .coreGrid { display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 9px; align-items: stretch; }
+  .dpad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 62px); gap: 7px; }
+  .dpad .btn { height: 100%; font-size: 25px; }
   .dpad .d-up { grid-column: 2; grid-row: 1; }
   .dpad .d-left { grid-column: 1; grid-row: 2; }
-  .dpad .d-ok { grid-column: 2; grid-row: 2; background: #ff8a3d; border-color: #ff8a3d; color: #1b0e05; font-weight: bold; font-size: 18px; }
+  .dpad .d-ok { grid-column: 2; grid-row: 2; background: #ff8a3d; border-color: #ff8a3d; color: #1b0e05; font-weight: bold; font-size: 17px; }
   .dpad .d-right { grid-column: 3; grid-row: 2; }
   .dpad .d-down { grid-column: 2; grid-row: 3; }
-  .pad { position: relative; height: 170px; border-radius: 14px; background: #08191e; border: 1px dashed #2b5d68; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; overflow: hidden; }
+  .sideCol { display: flex; flex-direction: column; gap: 7px; }
+  .sideCol .row2 { margin-top: 0; gap: 7px; }
+  .sideCol .btn { height: 57px; font-size: 16px; font-weight: bold; }
+  .swipes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; flex: 1; }
+  .swipes .btn { height: 100%; min-height: 46px; font-size: 15px; }
+  .padHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 6px; font-size: 12px; color: #9fb8b8; }
+  .padToggle { -webkit-appearance: none; appearance: none; flex: none; border: 1px solid #25535e; border-radius: 8px; background: #102e35; color: #ffb36b; font-size: 12px; padding: 5px 10px; cursor: pointer; }
+  .pad { position: relative; height: 230px; border-radius: 14px; background: #08191e; border: 1px dashed #2b5d68; display: flex; align-items: center; justify-content: center; touch-action: none; user-select: none; overflow: hidden; }
   .pad:active { border-color: #ff8a3d; }
-  .padHint { font-size: 13px; color: #6f9696; text-align: center; line-height: 1.8; pointer-events: none; }
+  .pad.hidden { display: none; }
+  .padHint { font-size: 14px; color: #6f9696; text-align: center; line-height: 1.9; pointer-events: none; }
   details.more { background: #0a1e23; border: 1px solid #173a42; border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
   details.more > summary { list-style: none; padding: 14px 14px; font-size: 15px; font-weight: bold; color: #ffb36b; cursor: pointer; text-align: center; user-select: none; }
   details.more > summary::-webkit-details-marker { display: none; }
@@ -76,30 +88,48 @@
   <div class="badges">
     <span id="badgePlay" class="badge">未播放</span>
     <span id="badgeInput" class="badge">输入框未激活</span>
-    <span id="badgeCursor" class="badge">虚拟鼠标：自动</span>
+    <span id="badgeCursor" class="badge">虚拟鼠标：始终开启</span>
   </div>
 </div>
 
-<!-- 核心区：一屏就能完成换集选片、返回、打字、打开网址 -->
+<!-- 核心区：方向键、确定/返回、滑动、可隐藏的大触控板、中文输入、网址搜索 -->
 <div class="card">
-  <h3>方向键 · 确定 · 返回</h3>
-  <div class="dpad">
-    <button class="btn d-up" data-hold="up">▲</button>
-    <button class="btn d-left" data-hold="left">◀</button>
-    <button class="btn d-ok" data-cmd="ok">确定</button>
-    <button class="btn d-right" data-hold="right">▶</button>
-    <button class="btn d-down" data-hold="down">▼</button>
+  <h3>方向键 · 滑动 · 触控板</h3>
+  <div class="coreGrid">
+    <div class="dpad">
+      <button class="btn d-up" data-hold="up">▲</button>
+      <button class="btn d-left" data-hold="left">◀</button>
+      <button class="btn d-ok" data-cmd="ok">确定</button>
+      <button class="btn d-right" data-hold="right">▶</button>
+      <button class="btn d-down" data-hold="down">▼</button>
+    </div>
+    <div class="sideCol">
+      <div class="row2">
+        <button class="btn" data-cmd="back">返回</button>
+        <button class="btn" data-cmd="home">首页</button>
+      </div>
+      <div class="swipes">
+        <button class="btn" data-swipe="up">上滑</button>
+        <button class="btn" data-swipe="down">下滑</button>
+        <button class="btn" data-swipe="left">左滑</button>
+        <button class="btn" data-swipe="right">右滑</button>
+      </div>
+    </div>
   </div>
-  <div class="row2">
-    <button class="btn big" data-cmd="back">返回</button>
-    <button class="btn big" data-cmd="home">首页</button>
+  <div class="padHead">
+    <span>触控板 · 拖动移动鼠标，轻点 = 点击</span>
+    <button id="btnPadToggle" class="padToggle">隐藏触控板</button>
   </div>
+  <div id="touchPad" class="pad"><div class="padHint">手指在板上拖动 = 移动电视光标<br>轻点一下 = 点击</div></div>
 </div>
 
 <div class="card">
   <h3>中文输入（在手机上打字，电视上出字）</h3>
   <div class="sub"><span>网页输入框</span><span id="inputHint" class="hint">先在电视上点一下输入框</span></div>
-  <input id="webText" type="text" placeholder="在这里打字，如：搜索词、账号、评论…" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <div class="inputRow">
+    <input id="webText" type="text" placeholder="在这里打字，如：搜索词、账号、评论…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="sideBtn" id="btnClear">清空</button>
+  </div>
   <div class="row2">
     <button class="btn" id="btnFill">仅填入（不提交）</button>
     <button class="btn primary" id="btnFillSubmit">填入并提交</button>
@@ -118,15 +148,6 @@
 <details class="more" id="moreBox">
   <summary>更多功能 ▾</summary>
   <div class="moreBody">
-
-    <div class="card">
-      <h3>触控板 · 移动鼠标</h3>
-      <div id="touchPad" class="pad"><div class="padHint">手指在板上拖动 = 移动电视光标<br>轻点一下 = 点击</div></div>
-      <div class="row2">
-        <button class="btn" data-cmd="tap">鼠标点击</button>
-        <button class="btn" id="btnShowCursor">唤出鼠标</button>
-      </div>
-    </div>
 
     <div class="card">
       <h3>播放与系统</h3>
@@ -151,20 +172,6 @@
     </div>
 
     <div class="card">
-      <h3>滑动 / 滚动</h3>
-      <div class="row4">
-        <button class="btn" data-swipe="up">上滑</button>
-        <button class="btn" data-swipe="down">下滑</button>
-        <button class="btn" data-swipe="left">左滑</button>
-        <button class="btn" data-swipe="right">右滑</button>
-      </div>
-      <div class="row2">
-        <button class="btn" data-cmd="scroll" data-val="0,-320">向上滚动</button>
-        <button class="btn" data-cmd="scroll" data-val="0,320">向下滚动</button>
-      </div>
-    </div>
-
-    <div class="card">
       <h3>搜索源与鼠标设置</h3>
       <div class="row3">
         <button class="btn chip" data-engine="baidu">百度</button>
@@ -172,12 +179,8 @@
         <button class="btn chip" data-engine="so">360</button>
       </div>
       <div class="row2">
-        <button class="btn" id="btnCursor">虚拟鼠标：自动</button>
-        <button class="btn" id="btnClear">清空输入框</button>
-      </div>
-      <div class="row2">
+        <button class="btn" id="btnCursor">虚拟鼠标：始终开启</button>
         <button class="btn" data-cmd="forward">前进</button>
-        <button class="btn" data-cmd="reload">刷新页面</button>
       </div>
     </div>
 
@@ -185,13 +188,13 @@
       <summary>使用说明（点开查看）</summary>
       <ol>
         <li>手机和电视连接同一个 Wi-Fi / 局域网，扫电视上的二维码打开本页。</li>
-        <li>方向键：按一下移动一步，按住连续移动；中间橙色「确定」就是遥控器的确认键。</li>
-        <li>打字：在「中文输入」里打字，点「填入并提交」或「仅填入」；先在电视上把光标移到输入框点一下更稳。</li>
+        <li>方向键：按一下移动一步，按住连续移动；中间橙色「确定」就是遥控器的确认键；「返回」回上一页或关闭弹窗。</li>
+        <li>滑动：上滑 / 下滑 / 左滑 / 右滑 等价于手指在电视屏幕上滑动。</li>
+        <li>触控板：手指在板上拖动移动电视光标，轻点就是点击；点右上角「隐藏触控板」可以收起、随时再展开。</li>
+        <li>打字：在「中文输入」里打字，点「填入并提交」或「仅填入」；输入框右边的「清空」可一键清除文字。</li>
         <li>打开网址 / 搜索：输入网址点「打开 / 搜索」会直接打开；输入关键词会自动搜索。</li>
-        <li>电视上的鼠标 10 秒不动会自动隐藏，按任意键或在本页点一下就会回来（也可点「唤出鼠标」）。</li>
-        <li>网页视频播不了时会自动用内置播放器兜底，也可以在「更多功能」里点「内置播放器」。</li>
+        <li>电视上的鼠标 10 秒不动会自动隐藏，按任意键或在本页操作就会回来；默认虚拟鼠标始终开启。</li>
         <li>所有数据只在局域网内传输，不经过任何外网服务器；不收集、不上传任何信息。</li>
-        <li>固定端口 39285：电视 IP 不变时，重启应用后本页地址依然有效。</li>
       </ol>
     </details>
 
@@ -262,16 +265,11 @@
       ? (s.inputWeb ? ('当前：' + (s.inputHint || '网页输入框')) : '当前：地址栏 / 搜索框')
       : '先在电视上点一下输入框（或直接输入后点填入）';
 
-    var cm = s.cursorMode || 'auto';
+    // 不再常驻显示“鼠标已隐藏”，状态徽章只显示虚拟鼠标模式
+    var cm = s.cursorMode || 'on';
     var bc = $('badgeCursor');
-    var idle = !!s.cursorIdle;
-    if (idle) {
-      bc.textContent = '鼠标已自动隐藏 · 点此唤出';
-      bc.className = 'badge warn';
-    } else {
-      bc.textContent = '虚拟鼠标：' + cursorModeLabel(cm);
-      bc.className = 'badge' + (s.cursor ? ' on' : '');
-    }
+    bc.textContent = '虚拟鼠标：' + cursorModeLabel(cm);
+    bc.className = 'badge' + (s.cursor ? ' on' : '');
     $('btnCursor').textContent = '虚拟鼠标：' + cursorModeLabel(cm);
     $('btnPlay').textContent = s.playing ? '⏸ 暂停' : '▶ 播放';
 
@@ -349,7 +347,7 @@
     })(holds[hi]);
   }
 
-  // ---- 单次指令按钮 ----
+  // ---- 单次指令按钮（返回 / 首页 / 确定 / 播放等） ----
   var cmds = document.querySelectorAll('[data-cmd]');
   for (var ci = 0; ci < cmds.length; ci++) {
     (function (el) {
@@ -362,7 +360,7 @@
     })(cmds[ci]);
   }
 
-  // ---- 滑动板按钮 ----
+  // ---- 滑动按钮 ----
   var swipes = document.querySelectorAll('[data-swipe]');
   for (var si = 0; si < swipes.length; si++) {
     (function (el) {
@@ -385,7 +383,31 @@
     })(chips[ei]);
   }
 
-  // ---- 触控板：拖动 = 移动电视虚拟鼠标，轻点 = 点击 ----
+  // ---- 触控板：拖动 = 移动电视虚拟鼠标，轻点 = 点击；可隐藏/展开 ----
+  var PAD_KEY = 'qctv_pad_hidden';
+  function applyPadHidden(hidden) {
+    var pad = $('touchPad');
+    var btn = $('btnPadToggle');
+    if (hidden) {
+      pad.className = 'pad hidden';
+      btn.textContent = '显示触控板';
+    } else {
+      pad.className = 'pad';
+      btn.textContent = '隐藏触控板';
+    }
+    try { localStorage.setItem(PAD_KEY, hidden ? '1' : '0'); } catch (e) {}
+  }
+  (function () {
+    var hidden = false;
+    try { hidden = localStorage.getItem(PAD_KEY) === '1'; } catch (e) {}
+    applyPadHidden(hidden);
+    $('btnPadToggle').addEventListener('click', function (e) {
+      e.preventDefault();
+      var nowHidden = $('touchPad').className.indexOf('hidden') >= 0;
+      applyPadHidden(!nowHidden);
+      vibrate(8);
+    });
+  })();
   (function () {
     var pad = $('touchPad');
     var lastX = 0, lastY = 0, moved = 0, downAt = 0, activeId = null;
@@ -461,7 +483,8 @@
   });
   $('btnClear').addEventListener('click', function () {
     $('webText').value = '';
-    $('q').value = '';
+    $('webText').focus();
+    vibrate(8);
   });
 
   // ---- 打开网址 / 搜索（一个按钮自动判断） ----
@@ -489,17 +512,7 @@
     if (e.keyCode === 13) { e.preventDefault(); doGo(); }
   });
 
-  // ---- 鼠标相关 ----
-  $('btnShowCursor').addEventListener('click', function () {
-    cmd('showcursor').catch(function () {});
-    toast('已唤出鼠标');
-  });
-  $('badgeCursor').addEventListener('click', function () {
-    if (state.cursorIdle) {
-      cmd('showcursor').catch(function () {});
-      toast('已唤出鼠标');
-    }
-  });
+  // ---- 虚拟鼠标模式切换 ----
   $('btnCursor').addEventListener('click', function () {
     cmd('cursor').catch(function () {});
   });

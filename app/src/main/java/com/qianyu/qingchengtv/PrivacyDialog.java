@@ -37,7 +37,7 @@ public final class PrivacyDialog {
                     + "蒙阴乾羽网络科技有限公司\n"
                     + "官网：qy69.cn（点击下方按钮，通过青橙TV进入）\n"
                     + "邮箱：qy@qycn.cc\n"
-                    + "版本 1.1.9（离线开发版，本地签名）";
+                    + "版本 1.2.0（离线开发版，本地签名）";
 
     public static Dialog show(final Activity act) {
         return show(act, null, null);

@@ -671,6 +671,10 @@ public class MainActivity extends Activity {
                 }
             }
             updateCursorMode(true);
+            // v1.2.0：回到内置首页后清空历史栈，避免在首页按返回/点返回又跳回之前浏览过的网站
+            if (isHomeUrl(currentUrl)) {
+                try { webView.clearHistory(); } catch (Throwable ignored) {}
+            }
             updateAddress(currentUrl);
             notifyRemote();
             // v1.1.7：自动连播跳到新页面后，自动尝试开播（跨页面也能续上，不再需要手动点播放）
@@ -1379,7 +1383,7 @@ public class MainActivity extends Activity {
         Json.put(o, "desktop", true);
         Json.put(o, "remoteOn", remote != null && remote.isRunning());
         Json.put(o, "remoteAddr", remote != null && remote.addr() != null ? remote.addr() : "");
-        Json.put(o, "version", "1.1.9");
+        Json.put(o, "version", "1.2.0");
         return o.toString();
     }
 
@@ -1417,7 +1421,7 @@ public class MainActivity extends Activity {
         if (tw.length() > 160) tw = tw.substring(0, 160) + "…";
         Json.put(o, "errTip", tw);
         // v1.1.7：手机全控制需要的状态（版本、网页尺寸、当前输入弹窗、是否有可兜底的视频）
-        Json.put(o, "version", "1.1.9");
+        Json.put(o, "version", "1.2.0");
         Json.put(o, "vw", webView != null ? webView.getWidth() : 0);
         Json.put(o, "vh", webView != null ? webView.getHeight() : 0);
         // v1.1.8：鼠标实际显示状态 / 是否因空闲被隐藏 / 是否有弹窗打开
@@ -1613,11 +1617,27 @@ public class MainActivity extends Activity {
             exitFullscreen();
             return;
         }
+        // v1.2.0：首页是根页面——在首页按返回（遥控器/顶栏/手机返回）绝不回退到之前访问的网站，只做“再按一次退出”
+        String cur = currentUrl;
+        if ((cur == null || cur.isEmpty()) && webView != null) cur = webView.getUrl();
+        if (isHomeUrl(cur)) {
+            if (webView != null) {
+                try { if (webView.canGoBack()) webView.clearHistory(); } catch (Throwable ignored) {}
+            }
+            long nowHome = SystemClock.uptimeMillis();
+            if (nowHome - lastBackAt < EXIT_INTERVAL_MS) {
+                finish();
+                return;
+            }
+            lastBackAt = nowHome;
+            toast("再按一次返回键退出青橙TV");
+            return;
+        }
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
             return;
         }
-        if (webView != null && !isHomeUrl(currentUrl)) {
+        if (webView != null && !isHomeUrl(cur)) {
             goHome();
             return;
         }
