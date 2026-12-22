@@ -36,6 +36,8 @@
 
 - GitHub 仓库：https://github.com/Wqy0514-3/qingcheng-tv
 - GitHub Release：https://github.com/Wqy0514-3/qingcheng-tv/releases/tag/v1.1.5
+- Gitee 仓库：https://gitee.com/qywangluokeji/qingcheng-tv
+- Gitee Release：https://gitee.com/qywangluokeji/qingcheng-tv/releases/tag/v1.1.5
 - 官网下载页（电视 TV 版浏览器）：https://www.qy69.cn/qingcheng-tv/
 - 官网 APK：https://www.qy69.cn/downloads/qingcheng-tv-v1.1.5.apk
 - 官网说明：https://www.qy69.cn/qingcheng-tv/README.md
@@ -73,7 +75,7 @@
 | 19 | 在青橙TV 电视端加上公司信息（v1.1.5） | ✔ 首页底部显示「蒙阴乾羽网络科技有限公司 · 官网 qy69.cn · 邮箱 qy@qycn.cc」，官网 `qy69.cn` 可聚焦/点击并在青橙TV 内打开；首页最近访问改为 2 条确保公司信息在 1080p 首屏可见；扫码弹窗与手机遥控页页脚同样显示公司信息 |
 | 20 | 删除手机端遥控器功能键旁的小字说明；最底部加使用说明书（v1.1.5） | ✔ `remote.html` 删除方向键/输入/浏览设置三处 `.hint` 小字及滑动板长文案；页脚最底部新增可折叠 `<details id="manual">` 使用说明书（连接、方向键/功能键、滑动屏幕、搜索源与输入、虚拟鼠标、播放控制、常见问题七节） |
 | 21 | 修复电视端经常闪退（v1.1.5） | ✔ WebView 渲染进程崩溃时 `recoverFromRendererCrash` 原地销毁损坏实例并重建、自动重载当前页（60 秒内连续 ≥3 次回首页）；新增 `QCTVApp` 全局未捕获异常兜底：记录恢复标记并尝试自动拉起回首页（受系统后台启动限制时下次手动打开自动回首页并清理坏页）；`DialogCursor.dismissAllFor` + 各弹窗/页面操作 finishing/destroyed 守卫、`HistoryStore` 数据库异常捕获、`onTrimMemory/onLowMemory` 释放内存、`largeHeap=true`；模拟器实测杀死 WebView 渲染进程后应用不退出，1.5 秒内原地重建并 Toast「网页内核异常，已自动恢复」 |
-| 22 | 开源到 GitHub 与 Gitee，把安装包和说明放到 qy69.cn 并注明是电视 TV 版浏览器（v1.1.5） | ✔ GitHub 仓库、v1.1.5 Release、qy69.cn 下载页与 README 已上线（首页与青橙浏览器页均加 TV 版入口）；◐ Gitee 同步待完成：本机没有有效 Gitee 登录态或令牌，需提供 Gitee 凭据后推送 |
+| 22 | 开源到 GitHub 与 Gitee，把安装包和说明放到 qy69.cn 并注明是电视 TV 版浏览器（v1.1.5） | ✔ 已完成：GitHub 仓库、v1.1.5 Release、Gitee 仓库、Gitee v1.1.5 发行版（含 APK 附件）、qy69.cn 下载页与 README 均已上线；官网首页与青橙浏览器页均加 TV 版入口 |
 
 ---
 
@@ -615,4 +617,5 @@ $env:JAVA_TOOL_OPTIONS="-Duser.language=en -Duser.country=US"
   - 官网 APK：https://www.qy69.cn/downloads/qingcheng-tv-v1.1.5.apk（572,238 字节，SHA-256 `061d4894e7bbe24f24c38ced4ec20493de05fa1334aedc15abea45783c0f52c6`，与本地/Release 完全一致）
   - 官网说明：https://www.qy69.cn/qingcheng-tv/README.md
   - 官网首页新增「青橙TV · 电视 TV 版浏览器」入口卡片；青橙浏览器 Android 版页面新增「青橙TV 电视版」互链；修改前原文件已备份为 `*.bak-20261222`。
-  - **Gitee 同步待完成**：目标仓库 `https://gitee.com/qywangluokeji/qingcheng-tv` 尚未创建；当前环境没有有效的 Gitee 登录态或私人令牌，待补充 Gitee 凭据后推送同一份 `main` 分支并创建 `v1.1.5` 发布。
+  - Gitee 公开仓库已创建并导入同步 `main` 分支与 `v1.1.5` 标签：https://gitee.com/qywangluokeji/qingcheng-tv
+  - Gitee 发行版 `v1.1.5` 已创建并上传 APK 附件 `qingcheng-tv-v1.1.5.apk`（572,238 字节，SHA-256 与 GitHub / 官网一致）：https://gitee.com/qywangluokeji/qingcheng-tv/releases/tag/v1.1.5
