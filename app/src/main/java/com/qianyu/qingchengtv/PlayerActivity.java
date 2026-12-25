@@ -4,9 +4,11 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
+import android.media.AudioAttributes;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -18,6 +20,9 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -54,6 +59,9 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     private boolean triedExternal = false;
     private boolean destroyed = false;
     private boolean fillMode = false;
+    private AudioManager audioManager;
+    private AudioManager.OnAudioFocusChangeListener focusListener;
+    private boolean pausedByFocus = false;
 
     private String url;
     private String referer;
@@ -75,7 +83,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         @Override
         public void run() {
             if (destroyed) return;
-            updateProgress();
+            if (bottomHud != null && bottomHud.getVisibility() == View.VISIBLE) updateProgress();
             ui.postDelayed(this, 500);
         }
     };
@@ -133,6 +141,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
             finish();
             return;
         }
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         buildViews();
     }
 
@@ -204,6 +213,16 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     }
 
     private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Window w = getWindow();
+            w.setDecorFitsSystemWindows(false);
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+            return;
+        }
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -248,7 +267,11 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
             prepared = false;
             completed = false;
             lastBuf = 0;
-            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build());
+            requestAudioFocus();
             Map<String, String> headers = new HashMap<>();
             headers.put("User-Agent", DesktopMode.DESKTOP_UA);
             if (!TextUtils.isEmpty(referer) && (referer.startsWith("http://") || referer.startsWith("https://"))) {
@@ -339,11 +362,58 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
         showHud();
     }
 
+    private void requestAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            if (focusListener == null) {
+                focusListener = change -> {
+                    if (change == AudioManager.AUDIOFOCUS_LOSS) {
+                        pausedByFocus = false;
+                        abandonAudioFocus();
+                        try { if (player != null && player.isPlaying()) player.pause(); } catch (Throwable ignored) {}
+                    } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                        try {
+                            if (player != null && player.isPlaying()) {
+                                pausedByFocus = true;
+                                player.pause();
+                            }
+                        } catch (Throwable ignored) {
+                        }
+                    } else if (change == AudioManager.AUDIOFOCUS_GAIN) {
+                        if (pausedByFocus) {
+                            pausedByFocus = false;
+                            try {
+                                if (player != null && prepared && !completed && !player.isPlaying()) player.start();
+                            } catch (Throwable ignored) {
+                            }
+                        }
+                    }
+                };
+            }
+            audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void abandonAudioFocus() {
+        if (audioManager == null || focusListener == null) return;
+        try {
+            audioManager.abandonAudioFocus(focusListener);
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** 尝试交给电视上已安装的第三方播放器（如果有） */
     private boolean openWithExternalPlayer() {
         try {
+            String mime = "video/*";
+            String low = url == null ? "" : url.toLowerCase(Locale.US);
+            int q = low.indexOf('?');
+            if (q >= 0) low = low.substring(0, q);
+            if (low.endsWith(".m3u8")) mime = "application/x-mpegURL";
+            else if (low.endsWith(".flv")) mime = "video/x-flv";
             Intent i = new Intent(Intent.ACTION_VIEW);
-            i.setDataAndType(Uri.parse(url), "video/*");
+            i.setDataAndType(Uri.parse(url), mime);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (i.resolveActivity(getPackageManager()) == null) return false;
             startActivity(i);
@@ -506,6 +576,7 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     @Override
     protected void onPause() {
         super.onPause();
+        ui.removeCallbacks(tick);
         try {
             if (player != null && player.isPlaying()) player.pause();
         } catch (Throwable ignored) {
@@ -516,12 +587,15 @@ public class PlayerActivity extends Activity implements SurfaceHolder.Callback {
     protected void onResume() {
         super.onResume();
         hideSystemBars();
+        ui.removeCallbacks(tick);
+        if (!destroyed) ui.postDelayed(tick, 500);
     }
 
     @Override
     protected void onDestroy() {
         destroyed = true;
         ui.removeCallbacksAndMessages(null);
+        abandonAudioFocus();
         releasePlayer();
         super.onDestroy();
     }

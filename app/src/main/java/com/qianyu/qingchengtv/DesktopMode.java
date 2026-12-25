@@ -1,7 +1,5 @@
 package com.qianyu.qingchengtv;
 
-import android.os.Handler;
-import android.os.Looper;
 import android.webkit.WebView;
 
 import java.util.Locale;
@@ -222,8 +220,8 @@ public final class DesktopMode {
                 + "changed+=walkCss(rules,0);"
                 + "}return changed;}catch(e){return 0;}}"
                 + "function maybeCss(){try{"
-                + "if(cssScans>=14)return;"
-                + "var now=Date.now();if(now-lastCss<700)return;"
+                + "if(cssScans>=14||document.hidden)return;"
+                + "var now=Date.now();if(now-lastCss<900)return;"
                 + "lastCss=now;cssScans++;fixCss();"
                 + "}catch(e){}}"
                 + "fix();"
@@ -236,14 +234,14 @@ public final class DesktopMode {
                 + "if(!fix()){window.__qctvVpGuard=0;}"
                 + "var pending=false;"
                 + "function later(){if(pending){return;}pending=true;"
-                + "setTimeout(function(){pending=false;fix();watchMeta();maybeCss();},180);}"
+                + "setTimeout(function(){pending=false;if(!document.hidden){fix();watchMeta();maybeCss();}},300);}"
                 + "try{"
                 + "new MutationObserver(later)"
                 + ".observe(document.head||document.documentElement,"
                 + "{childList:true,subtree:true});"
                 + "}catch(e){}"
                 + "var n=0;"
-                + "var t=setInterval(function(){fix();watchMeta();maybeCss();if(++n>=20){clearInterval(t);}},250);"
+                + "var t=setInterval(function(){if(!document.hidden){fix();watchMeta();maybeCss();}if(++n>=20){clearInterval(t);}},250);"
                 + "}catch(e){}})()";
     }
 
@@ -270,12 +268,14 @@ public final class DesktopMode {
                 + "try{window.isHlsVodPlayer=nf;}catch(e){}"
                 + "if(window.isHlsVodPlayer!==nf){try{Object.defineProperty(window,'isHlsVodPlayer',"
                 + "{value:nf,writable:true,configurable:false});}catch(e){}}"
+                + "return true;"
                 + "}"
                 + "}catch(e){}"
+                + "return false;"
                 + "}"
-                + "patch();"
-                + "var iv=setInterval(function(){tries++;patch();"
-                + "if(tries>=900)clearInterval(iv);},25);"
+                + "if(!patch()){"
+                + "var iv=setInterval(function(){tries++;"
+                + "if(patch()||tries>=900)clearInterval(iv);},25);}"
                 + "}catch(e){}})()";
     }
 
@@ -291,15 +291,6 @@ public final class DesktopMode {
                 view.evaluateJavascript(js, null);
             } catch (Throwable ignored) {
             }
-        }
-    }
-
-    public static void fitWithRetry(WebView view) {
-        if (view == null) return;
-        fit(view);
-        Handler h = new Handler(Looper.getMainLooper());
-        for (long delay : new long[]{180, 700, 1500}) {
-            h.postDelayed(() -> fit(view), delay);
         }
     }
 

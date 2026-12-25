@@ -18,11 +18,17 @@
 - GitHub Releases：https://github.com/Wqy0514-3/qingcheng-tv/releases
 - Gitee：https://gitee.com/qywangluokeji/qingcheng-tv
 - 官网下载页：https://www.qy69.cn/qingcheng-tv/
-- 仓库内安装包：`release/qingcheng-tv-v1.2.0.apk`（与 `dist/青橙TV-v1.2.0.apk` 相同）
+- 仓库内安装包：`release/qingcheng-tv-v1.2.1.apk`
 
 要求：Android 6.0（API 23）及以上，推荐 Android 8.0+ 的电视 / 盒子；纯 Java，无 `.so`，armv7 / arm64 / x86 通用。
 
-**安装**：U 盘拷入 APK 用电视文件管理器安装；或电脑 `adb connect 电视IP:5555` 后 `adb install -r 青橙TV-v1.2.0.apk`。已装旧版可直接覆盖安装并保留设置与历史。
+**安装**：U 盘拷入 APK 用电视文件管理器安装；或电脑 `adb connect 电视IP:5555` 后 `adb install -r 青橙TV-v1.2.1.apk`。已装旧版可直接覆盖安装并保留设置与历史。
+
+## v1.2.1 更新
+
+1. **手机遥控滑动更慢更准**：上滑 / 下滑 / 左滑 / 右滑每次只滑约 1/4 屏，动作放慢并去掉惯性甩动，点一下不再滑过头。
+2. **网页弹窗与子容器滚动修复**：网站内的弹窗、自定义滚动组件、`<dialog>`、跨域 iframe 内的内容现在可以正常滚动，不会再误滚背后的页面。
+3. **细节优化**：关闭 WebView 本地文件访问、版本号统一、局域网 IP 缓存、高频遥控指令不再广播状态、注入脚本降低定时任务负载、内置播放器接入音频焦点等。
 
 ## v1.2.0 更新
 
@@ -32,6 +38,7 @@
 
 ## 版本记录
 
+- **v1.2.1**：手机遥控滑动减速减距、网页弹窗与子容器滚动修复、若干细节优化
 - **v1.2.0**：手机遥控布局精简（滑动键移到方向键旁、清空按钮旁置、触控板放大可隐藏）、首页返回不再跳回旧网站、去掉隐藏提示徽章
 - **v1.1.9**：触控板支持弹窗菜单、自带弹窗/下拉改用大屏界面、隐藏提示4秒自动消失、虚拟鼠标默认始终开启
 - **v1.1.8**：一屏核心版手机遥控、鼠标防丢巡检、10 秒自动隐藏+提示条
@@ -47,12 +54,12 @@
 
 ## 构建
 
-环境：JDK 17 + Gradle 8.10 + Android SDK（compileSdk / targetSdk 34）。只依赖本机的 ZXing（生成二维码）。
+环境：JDK 17 + Android SDK（compileSdk / targetSdk 34），Gradle 8.10 由仓库自带的 Wrapper 提供（首次构建会自动下载）。只依赖 ZXing（生成二维码）。
 
 ```powershell
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-gradle assembleRelease
-# 产物：app/build/outputs/apk/release/app-release.apk（使用 app/qingcheng.jks 本地签名）
+.\gradlew assembleRelease
+# 产物：app/build/outputs/apk/release/app-release.apk
 ```
 
 ## 目录结构

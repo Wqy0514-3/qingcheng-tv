@@ -297,6 +297,18 @@
     return false;
   }
 
+  /** 向上找父节点；遇到 Shadow DOM 时越过 shadow root 回到宿主元素 */
+  function parentNodeUp(node) {
+    if (!node) { return null; }
+    var p = node.parentElement;
+    if (p) { return p; }
+    try {
+      var root = node.getRootNode ? node.getRootNode() : null;
+      if (root && root.host) { return root.host; }
+    } catch (e) {}
+    return null;
+  }
+
   function popupAncestor(el) {
     try {
       var n = el;
@@ -304,14 +316,15 @@
       while (n && n !== document.body && n !== document.documentElement && guard < 50) {
         var role = String((n.getAttribute && n.getAttribute('role')) || '').toLowerCase();
         var cls = String(n.className || '') + ' ' + String(n.id || '');
+        var tag = String(n.tagName || '').toUpperCase();
         var fixed = false;
         try { fixed = window.getComputedStyle(n).position === 'fixed'; } catch (e1) {}
-        if (role === 'dialog' || role === 'alertdialog' || role === 'menu' || role === 'listbox' ||
+        if (tag === 'DIALOG' || role === 'dialog' || role === 'alertdialog' || role === 'menu' || role === 'listbox' ||
             /(modal|dialog|popup|popover|dropdown|drawer|popup-window|layer-window|弹窗|弹层|对话框)/i.test(cls) ||
             (fixed && /(layer|overlay|mask|window|panel|box)/i.test(cls))) {
           return n;
         }
-        n = n.parentElement;
+        n = parentNodeUp(n);
         guard++;
       }
     } catch (e2) {}
@@ -366,7 +379,8 @@
           if (sub === '1' || sub === '2' || sub === '3') { return '1'; }
         }
       } catch (eIf) {}
-      if (onlyInner) { return '0'; }
+      // 跨域 iframe 或内部无法由脚本滚动：返回 '0' 交给宿主用真实触摸滑动，绝不顺手把背后的主页面滚走
+      return '0';
     }
     var pop = popupAncestor(el);
     var node = el;
@@ -383,7 +397,7 @@
         if (useX && sx && canScrollEl(node, 'x', dx)) { scrolledEl = node; break; }
         if (useY && sy && canScrollEl(node, 'y', dy)) { scrolledEl = node; break; }
       }
-      node = node.parentElement;
+      node = parentNodeUp(node);
       guard++;
     }
     if (scrolledEl) {
@@ -397,12 +411,15 @@
       } catch (e3) {}
       return '1';
     }
-    if (pop) {
-      fireWheel(el, x, y, dx, dy);
+    if (anyScrollable) {
+      // 内部容器存在但已到边界：吃掉这次滚动，不带动背后的主页面
       return '3';
     }
-    if (anyScrollable) {
-      return '3';
+    if (pop) {
+      // 弹窗里没有检测到原生滚动容器：页面自己消费了 wheel 事件才算已处理；
+      // 否则返回 '0'，让宿主改用真实触摸滑动（兼容自定义滚动组件、跨域 iframe 弹窗）
+      if (fireWheel(el, x, y, dx, dy)) { return '1'; }
+      return '0';
     }
     if (onlyInner) { return '0'; }
     var beforeY = win.pageYOffset || (doc.documentElement ? doc.documentElement.scrollTop : 0) || 0;
@@ -422,7 +439,7 @@
       var guard = 0;
       while (node && node !== document.body && node !== document.documentElement && guard < 60) {
         if (isScrollableEl(node, 'y') || isScrollableEl(node, 'x')) { return node; }
-        node = node.parentElement;
+        node = parentNodeUp(node);
         guard++;
       }
     } catch (e) {}
@@ -1952,8 +1969,11 @@
     if (active && !cursorMode && cur && document.contains(cur)) { drawRing(cur); }
   });
 
-  window.setInterval(function () { reportMedia(false); }, 3000);
-  window.setInterval(function () { try { scanDocs(); } catch (e) {} }, 1500);
+  window.setInterval(function () { if (!document.hidden) { reportMedia(false); } }, 3000);
+  window.setInterval(function () { if (!document.hidden) { try { scanDocs(); } catch (e) {} } }, 1500);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { try { reportMedia(false); } catch (e) {} }
+  });
   window.setTimeout(function () { reportMedia(true); }, 500);
   try { startAutoNextResumeIfNeeded(); } catch (eStart) {}
 

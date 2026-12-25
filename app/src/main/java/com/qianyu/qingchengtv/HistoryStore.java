@@ -8,6 +8,8 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * 浏览历史（本机 SQLite，私有目录，不上传）。
@@ -30,6 +32,13 @@ public final class HistoryStore {
         }
     }
 
+    /** 单线程顺序写入，避免在页面加载回调里占用主线程做磁盘 I/O */
+    private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "qctv-history");
+        t.setDaemon(true);
+        return t;
+    });
+
     private final Helper helper;
 
     public HistoryStore(Context context) {
@@ -38,6 +47,15 @@ public final class HistoryStore {
 
     public void record(String url, String title) {
         if (url == null || !(url.startsWith("http://") || url.startsWith("https://"))) return;
+        final String u = url;
+        final String rawTitle = title;
+        try {
+            WRITER.execute(() -> write(u, rawTitle));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void write(String url, String title) {
         String t = title == null ? "" : title.trim();
         if (t.length() > 120) t = t.substring(0, 120);
         try {

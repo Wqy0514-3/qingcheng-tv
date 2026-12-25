@@ -10,8 +10,8 @@ android {
         applicationId "com.qianyu.qingchengtv"
         minSdk 23
         targetSdk 34
-        versionCode 12
-        versionName "1.2.0"
+        versionCode 13
+        versionName "1.2.1"
         resourceConfigurations += ["zh", "en"]
     }
 
@@ -35,6 +35,10 @@ android {
         }
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -49,5 +53,5 @@ android {
 
 dependencies {
     // 唯一第三方库：ZXing Core 是纯 Java 二维码编码算法库，没有任何网络、统计、埋点代码
-    implementation 'com.google.zxing:core:3.4.1'
+    implementation 'com.google.zxing:core:3.5.3'
 }

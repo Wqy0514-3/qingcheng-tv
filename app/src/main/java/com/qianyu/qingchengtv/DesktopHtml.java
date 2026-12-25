@@ -158,29 +158,43 @@ public final class DesktopHtml {
                 }
             }
 
-            // 流式读取 <head> 区域（最多 128KB，遇 </head> 立即停）
+            // 流式读取 <head> 区域（最多 128KB，遇 </head> 立即停；按块读取，避免逐字节 syscall）
             InputStream raw = new BufferedInputStream(conn.getInputStream(), 16384);
             byte[] headBuf = new byte[HEAD_LIMIT];
-            int total = 0;
-            while (total < HEAD_LIMIT) {
-                int b = raw.read();
-                if (b < 0) break;
-                headBuf[total++] = (byte) b;
-                if (endsWithHeadEnd(headBuf, total)) break;
+            int headLen = 0;
+            byte[] leftover = null;
+            byte[] chunk = new byte[8192];
+            while (headLen < HEAD_LIMIT) {
+                int want = Math.min(chunk.length, HEAD_LIMIT - headLen);
+                int n = raw.read(chunk, 0, want);
+                if (n <= 0) break;
+                int searchFrom = Math.max(0, headLen - (HEAD_END.length - 1));
+                System.arraycopy(chunk, 0, headBuf, headLen, n);
+                headLen += n;
+                int cut = indexOfHeadEnd(headBuf, searchFrom, headLen);
+                if (cut >= 0) {
+                    int end = cut + HEAD_END.length;
+                    if (end < headLen) {
+                        leftover = new byte[headLen - end];
+                        System.arraycopy(headBuf, end, leftover, 0, leftover.length);
+                    }
+                    headLen = end;
+                    break;
+                }
             }
-            if (total == 0) {
+            if (headLen == 0) {
                 closeQuietly(raw);
                 conn.disconnect();
                 return null;
             }
-            Charset cs = detectCharset(contentType, headBuf, total);
+            Charset cs = detectCharset(contentType, headBuf, headLen);
             if (cs == null) {
                 // UTF-16/32 等非 ASCII 兼容编码：不冒险改写，回退给 WebView 原生加载
                 closeQuietly(raw);
                 conn.disconnect();
                 return null;
             }
-            String headText = new String(headBuf, 0, total, cs);
+            String headText = new String(headBuf, 0, headLen, cs);
             String newHead = DesktopMode.rewriteHtml(headText, DesktopMode.isCctvHost(uri.getHost()));
             if (newHead == null) {
                 closeQuietly(raw);
@@ -190,7 +204,7 @@ public final class DesktopHtml {
             byte[] newHeadBytes = newHead.getBytes(cs);
 
             if (origLength >= 0) {
-                long newLen = origLength - total + newHeadBytes.length;
+                long newLen = origLength - headLen + newHeadBytes.length;
                 if (newLen >= 0) respHeaders.put("Content-Length", String.valueOf(newLen));
                 else respHeaders.remove("Content-Length");
             } else {
@@ -204,6 +218,9 @@ public final class DesktopHtml {
             if (mime.isEmpty()) mime = "text/html";
 
             InputStream rest = raw;
+            if (leftover != null) {
+                rest = new SequenceInputStream(new ByteArrayInputStream(leftover), raw);
+            }
             final HttpURLConnection finalConn = conn;
             InputStream seq = new SequenceInputStream(new ByteArrayInputStream(newHeadBytes), rest);
             InputStream wrapped = new FilterInputStream(seq) {
@@ -231,17 +248,21 @@ public final class DesktopHtml {
         }
     }
 
-    private static boolean endsWithHeadEnd(byte[] buf, int n) {
-        if (n < HEAD_END.length) return false;
-        int start = n - HEAD_END.length;
-        for (int i = 0; i < HEAD_END.length; i++) {
-            int a = buf[start + i];
-            int b = HEAD_END[i];
-            if (a == b) continue;
-            if (a >= 'A' && a <= 'Z') a += 32;
-            if (a != b) return false;
+    /** 在 buf[from, to) 内查找不区分大小写的 </head>，返回起始下标，找不到返回 -1 */
+    private static int indexOfHeadEnd(byte[] buf, int from, int to) {
+        int last = to - HEAD_END.length;
+        for (int start = Math.max(0, from); start <= last; start++) {
+            int i = 0;
+            for (; i < HEAD_END.length; i++) {
+                int a = buf[start + i];
+                int b = HEAD_END[i];
+                if (a == b) continue;
+                if (a >= 'A' && a <= 'Z') a += 32;
+                if (a != b) break;
+            }
+            if (i == HEAD_END.length) return start;
         }
-        return true;
+        return -1;
     }
 
     /** 探测页面编码；遇到 UTF-16/UTF-32 返回 null（调用方回退不拦截） */

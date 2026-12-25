@@ -2,6 +2,7 @@ package com.qianyu.qingchengtv;
 
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -106,8 +107,10 @@ public final class RemoteServer {
                 t.setDaemon(true);
                 return t;
             };
-            pool = new ThreadPoolExecutor(4, 64, 30L, TimeUnit.SECONDS,
+            ThreadPoolExecutor tpe = new ThreadPoolExecutor(4, 64, 30L, TimeUnit.SECONDS,
                     new SynchronousQueue<Runnable>(), tf);
+            tpe.allowCoreThreadTimeOut(true);
+            pool = tpe;
             acceptThread = new Thread(this::acceptLoop, "qctv-remote-accept");
             acceptThread.setDaemon(true);
             acceptThread.start();
@@ -203,10 +206,24 @@ public final class RemoteServer {
         }
     }
 
-    /**
-     * 获取本机局域网 IPv4 地址：优先无线/有线网卡，忽略回环、虚拟网卡与链路本地地址。
-     */
+    private static final long LAN_IP_TTL_MS = 4000L;
+    private static volatile String sCachedIp;
+    private static volatile long sCachedIpAt;
+
+    /** 获取本机局域网 IPv4 地址（带短缓存，避免扫码弹窗每 400ms 遍历一次网卡） */
     public static String lanIp() {
+        long now = System.currentTimeMillis();
+        if (now - sCachedIpAt >= 0 && now - sCachedIpAt < LAN_IP_TTL_MS) return sCachedIp;
+        String ip = scanLanIp();
+        sCachedIp = ip;
+        sCachedIpAt = now;
+        return ip;
+    }
+
+    /**
+     * 遍历网卡获取本机局域网 IPv4 地址：优先无线/有线网卡，忽略回环、虚拟网卡与链路本地地址。
+     */
+    private static String scanLanIp() {
         List<String[]> found = new ArrayList<>(); // [score, ip]
         try {
             Enumeration<NetworkInterface> nis = NetworkInterface.getNetworkInterfaces();
@@ -264,7 +281,7 @@ public final class RemoteServer {
     private void handle(Socket sock) {
         try {
             sock.setSoTimeout(15000);
-            InputStream in = sock.getInputStream();
+            InputStream in = new BufferedInputStream(sock.getInputStream(), 4096);
             OutputStream out = sock.getOutputStream();
 
             InetAddress remote = sock.getInetAddress();

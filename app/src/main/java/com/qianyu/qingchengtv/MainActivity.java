@@ -23,6 +23,9 @@ import android.content.ComponentCallbacks2;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
+import android.view.Window;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.ClientCertRequest;
 import android.webkit.CookieManager;
@@ -350,11 +353,10 @@ public class MainActivity extends Activity {
         try {
             WebView wv = webView;
             if (wv == null) return;
-            if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-                wv.freeMemory();
-            }
             if (level == ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
                 wv.clearCache(false);
+            } else if (level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_MODERATE) {
+                wv.freeMemory();
             }
         } catch (Throwable ignored) {
         }
@@ -447,6 +449,16 @@ public class MainActivity extends Activity {
     }
 
     private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            Window w = getWindow();
+            w.setDecorFitsSystemWindows(false);
+            WindowInsetsController c = w.getInsetsController();
+            if (c != null) {
+                c.hide(WindowInsets.Type.systemBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            }
+            return;
+        }
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -513,7 +525,7 @@ public class MainActivity extends Activity {
         s.setDisplayZoomControls(false);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(false);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
@@ -689,7 +701,12 @@ public class MainActivity extends Activity {
                 history.record(currentUrl, currentTitle);
                 // 兜底：检查页面是否按 1600 宽排版，必要时补装视口守护并做一次缩放校准
                 DesktopMode.verify(view);
-                DesktopMode.fitWithRetry(view);
+                DesktopMode.fit(view);
+                for (long delay : new long[]{180, 700, 1500}) {
+                    ui.postDelayed(() -> {
+                        if (!destroyed && webView == view) DesktopMode.fit(view);
+                    }, delay);
+                }
             }
         }
 
@@ -1383,7 +1400,7 @@ public class MainActivity extends Activity {
         Json.put(o, "desktop", true);
         Json.put(o, "remoteOn", remote != null && remote.isRunning());
         Json.put(o, "remoteAddr", remote != null && remote.addr() != null ? remote.addr() : "");
-        Json.put(o, "version", "1.2.0");
+        Json.put(o, "version", BuildConfig.VERSION_NAME);
         return o.toString();
     }
 
@@ -1421,7 +1438,7 @@ public class MainActivity extends Activity {
         if (tw.length() > 160) tw = tw.substring(0, 160) + "…";
         Json.put(o, "errTip", tw);
         // v1.1.7：手机全控制需要的状态（版本、网页尺寸、当前输入弹窗、是否有可兜底的视频）
-        Json.put(o, "version", "1.2.0");
+        Json.put(o, "version", BuildConfig.VERSION_NAME);
         Json.put(o, "vw", webView != null ? webView.getWidth() : 0);
         Json.put(o, "vh", webView != null ? webView.getHeight() : 0);
         // v1.1.8：鼠标实际显示状态 / 是否因空闲被隐藏 / 是否有弹窗打开
@@ -2777,27 +2794,30 @@ public class MainActivity extends Activity {
         int w = webView.getWidth(), h = webView.getHeight();
         if (w <= 0 || h <= 0) return;
         float fromX, fromY, toX, toY;
+        boolean anchored = cursorMode && cursorPositioned && cursorView != null;
         if (sy != 0) {
             float x = clampf(cursorX, w * 0.15f, w * 0.85f);
             float dist = Math.max(120f, h * 0.24f);
+            float ay = anchored ? clampf(cursorY, h * 0.25f, h * 0.85f) : h * 0.5f;
             if (sy > 0) {
-                fromY = h * 0.72f;
-                toY = Math.max(h * 0.12f, fromY - dist);
+                fromY = Math.min(h - 1f, ay + dist / 2f);
+                toY = Math.max(0f, fromY - dist);
             } else {
-                fromY = h * 0.28f;
-                toY = Math.min(h * 0.88f, fromY + dist);
+                fromY = Math.max(0f, ay - dist / 2f);
+                toY = Math.min(h - 1f, fromY + dist);
             }
             fromX = x;
             toX = x;
         } else {
             float y = clampf(cursorY, h * 0.15f, h * 0.85f);
             float dist = Math.max(130f, w * 0.22f);
+            float ax = anchored ? clampf(cursorX, w * 0.25f, w * 0.85f) : w * 0.5f;
             if (sx > 0) {
-                fromX = w * 0.72f;
-                toX = Math.max(w * 0.12f, fromX - dist);
+                fromX = Math.min(w - 1f, ax + dist / 2f);
+                toX = Math.max(0f, fromX - dist);
             } else {
-                fromX = w * 0.28f;
-                toX = Math.min(w * 0.88f, fromX + dist);
+                fromX = Math.max(0f, ax - dist / 2f);
+                toX = Math.min(w - 1f, fromX + dist);
             }
             fromY = y;
             toY = y;
@@ -2827,28 +2847,34 @@ public class MainActivity extends Activity {
         if (w <= 0 || h <= 0) return;
         long now = SystemClock.uptimeMillis();
         if (now < swipeBusyUntil) return;
+        // 以虚拟指针位置为中心做手势（指针在网页弹窗/子容器上时，滑动更容易落在该容器内）
+        boolean anchored = cursorMode && cursorPositioned && cursorView != null;
+        float anchorX = anchored ? clampf(cursorX, w * 0.2f, w * 0.8f) : w * 0.5f;
+        float anchorY = anchored ? clampf(cursorY, h * 0.2f, h * 0.8f) : h * 0.5f;
+        float dv = h * 0.26f;
+        float dh = w * 0.26f;
         float fromX, fromY, toX, toY;
         if ("up".equals(dir)) {
-            fromX = toX = w * 0.5f;
-            fromY = h * 0.86f;
-            toY = h * 0.14f;
+            fromX = toX = anchorX;
+            fromY = Math.min(h - 1f, Math.max(dv, anchorY + dv / 2f));
+            toY = fromY - dv;
         } else if ("down".equals(dir)) {
-            fromX = toX = w * 0.5f;
-            fromY = h * 0.14f;
-            toY = h * 0.86f;
+            fromX = toX = anchorX;
+            fromY = Math.min(h - dv, Math.max(0f, anchorY - dv / 2f));
+            toY = fromY + dv;
         } else if ("left".equals(dir)) {
-            fromY = toY = h * 0.5f;
-            fromX = w * 0.78f;
-            toX = w * 0.22f;
+            fromY = toY = anchorY;
+            fromX = Math.min(w - 1f, Math.max(dh, anchorX + dh / 2f));
+            toX = fromX - dh;
         } else if ("right".equals(dir)) {
-            fromY = toY = h * 0.5f;
-            fromX = w * 0.22f;
-            toX = w * 0.78f;
+            fromY = toY = anchorY;
+            fromX = Math.min(w - dh, Math.max(0f, anchorX - dh / 2f));
+            toX = fromX + dh;
         } else {
             return;
         }
-        // v1.1.4：动画更平缓（220ms）并拉开间隔，减小甩动惯性，避免手机滑动板一拖就飞快滚动
-        swipeBusyUntil = now + 330;
+        // 每次点击只滑动约 1/4 屏，动画放慢并停顿后再抬手，避免惯性甩动导致“点一下滑过头”
+        swipeBusyUntil = now + 620;
         final float fx = fromX, fy = fromY, tx = toX, ty = toY;
         // v1.1.6：指针在弹窗/子窗口内时，手机滑动板也只滚该弹窗/子窗口，不带动底层页面
         boolean canTryInner = !pageLoading && isHttp(currentUrl) && !isHomeUrl(currentUrl)
@@ -2861,8 +2887,8 @@ public class MainActivity extends Activity {
         int probeY = (cursorMode && cursorPositioned && cursorY >= 0f) ? Math.round(clampf(cursorY, 1f, h - 1f)) : Math.round(h * 0.5f);
         float s = webScale();
         if (s <= 0.05f) s = 1f;
-        float dx = "left".equals(dir) ? -240f : ("right".equals(dir) ? 240f : 0f);
-        float dy = "up".equals(dir) ? -200f : ("down".equals(dir) ? 200f : 0f);
+        float dx = "left".equals(dir) ? -140f : ("right".equals(dir) ? 140f : 0f);
+        float dy = "up".equals(dir) ? -120f : ("down".equals(dir) ? 120f : 0f);
         final float cssX = probeX / s;
         final float cssY = probeY / s;
         try {
@@ -2885,19 +2911,22 @@ public class MainActivity extends Activity {
         if (!webView.hasFocus() && focusZone != ZONE_TOP) webView.requestFocus();
         final long downTime = SystemClock.uptimeMillis();
         sendTouch(downTime, downTime, MotionEvent.ACTION_DOWN, fromX, fromY);
-        final int steps = 12;
-        final int dur = 220;
+        final int steps = 16;
+        final int dur = 420;
         for (int i = 1; i <= steps; i++) {
             final float t = i / (float) steps;
-            final float px = fromX + (toX - fromX) * t;
-            final float py = fromY + (toY - fromY) * t;
+            // 先快后慢的缓出曲线：末尾位移很小，抬手时几乎没有速度，不会触发惯性滑动
+            final float eased = 1f - (1f - t) * (1f - t);
+            final float px = fromX + (toX - fromX) * eased;
+            final float py = fromY + (toY - fromY) * eased;
             ui.postDelayed(() -> {
                 if (!destroyed) sendTouch(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, px, py);
             }, (long) (dur * t));
         }
+        // 停住一段时间再抬手，彻底清掉速度
         ui.postDelayed(() -> {
             if (!destroyed) sendTouch(downTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, toX, toY);
-        }, dur + 85);
+        }, dur + 180);
     }
 
     /** 在指针位置模拟一次真实点击：顶栏按钮直接触发原生点击；网页内用真实触摸点击 */
@@ -3134,7 +3163,10 @@ public class MainActivity extends Activity {
             default:
                 break;
         }
-        notifyRemote();
+        // 手指拖动/滚动/滑动属于高频指令，/api/cmd 的响应已经带回状态，无需再广播唤醒所有长轮询
+        if (!"pointer".equals(action) && !"scroll".equals(action) && !"swipe".equals(action)) {
+            notifyRemote();
+        }
     }
 
     /** 手机输入的文字：优先填进电视当前打开的输入弹窗，否则直接填进网页最近点过的输入框 */
