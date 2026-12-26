@@ -1249,6 +1249,20 @@
   }
 
   // 央视网节目单：li.cur 的下一兄弟 li 中的 .text a（与央视官方播放器 nextUl 逻辑一致）
+  // 桌面版模板的播放列表在 #bofang（第一列）/ #jingcai（第二列）/ #scrollbar0N 月份面板里，
+  // H5 版才是 #playlist_sj；#tabNav02 的月份标签也是 li.cur，不能泛匹配 li.cur。
+  var CCTV_PLAYLIST_SELECTORS = [
+    '#bofang li.cur',
+    '#playlist_sj li.cur',
+    '#playlist_sj2 li.cur',
+    '[id*="playlist"] li.cur',
+    '[class*="playlist"] li.cur',
+    '[class*="videolist"] li.cur',
+    '.md_liebiao li.cur',
+    '[id^="scrollbar"] li.cur',
+    '#jingcai li.cur'
+  ];
+
   function isRealHref(el) {
     if (!el) { return false; }
     var tag = String(el.tagName || '').toUpperCase();
@@ -1260,25 +1274,51 @@
     return true;
   }
 
+  function nextInCctvList(item, requireUsable) {
+    var sib = item ? item.nextElementSibling : null;
+    var guard = 0;
+    while (sib && guard < 4) {
+      var a = null;
+      try { a = sib.querySelector('.text a[href], a[href], button, [role="button"]'); } catch (e1) {}
+      if (a && isRealHref(a) && (!requireUsable || elUsable(a, true))) { return a; }
+      sib = sib.nextElementSibling;
+      guard++;
+    }
+    return null;
+  }
+
   function findCctvNext() {
-    var curList = [];
+    for (var s = 0; s < CCTV_PLAYLIST_SELECTORS.length; s++) {
+      var curList;
+      try { curList = document.querySelectorAll(CCTV_PLAYLIST_SELECTORS[s]); } catch (e0) { curList = []; }
+      for (var i = 0; i < curList.length; i++) {
+        var cur = curList[i];
+        try {
+          if (!elUsable(cur, true)) { continue; }
+          var nxt = nextInCctvList(cur, true);
+          if (nxt) { return nxt; }
+        } catch (e2) {}
+      }
+    }
+    // 模板二「往期节目」等列表不给当前项加 cur：按当前页面地址反查当前条目，再取它的下一项
+    var hrefNow = '';
+    try { hrefNow = absUrl(String(location.href || '')).split('#')[0]; } catch (e3) { hrefNow = ''; }
+    if (!hrefNow) { return null; }
+    var items;
     try {
-      curList = document.querySelectorAll('#playlist_sj li.cur, #playlist_sj2 li.cur, [id*="playlist"] li.cur, [class*="playlist"] li.cur, [class*="videolist"] li.cur, .md_liebiao li.cur');
-    } catch (e) { curList = []; }
-    for (var i = 0; i < curList.length; i++) {
-      var cur = curList[i];
-      try {
-        if (!elUsable(cur, true)) { continue; }
-        var sib = cur.nextElementSibling;
-        var guard = 0;
-        while (sib && guard < 4) {
-          var a = null;
-          try { a = sib.querySelector('.text a[href], a[href], button, [role="button"]'); } catch (e1) {}
-          if (a && isRealHref(a) && elUsable(a, true)) { return a; }
-          sib = sib.nextElementSibling;
-          guard++;
-        }
-      } catch (e2) {}
+      items = document.querySelectorAll('#bofang li, #jingcai li, [id^="scrollbar"] li, #playlist_sj li, #playlist_sj2 li, .md_liebiao li, [class*="videolist"] li, [class*="playlist"] li');
+    } catch (e4) { items = []; }
+    var max = Math.min(items.length, 500);
+    for (var k = 0; k < max; k++) {
+      var li = items[k];
+      var a0 = null;
+      try { a0 = li.querySelector('.text a[href], a[href]'); } catch (e5) { a0 = null; }
+      if (!a0 || !isRealHref(a0)) { continue; }
+      var h = '';
+      try { h = absUrl(String(a0.getAttribute('href') || '')).split('#')[0]; } catch (e6) { h = ''; }
+      if (h !== hrefNow) { continue; }
+      var nxt2 = nextInCctvList(li, false);
+      if (nxt2) { return nxt2; }
     }
     return null;
   }

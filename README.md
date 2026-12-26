@@ -18,11 +18,15 @@
 - GitHub Releases：https://github.com/Wqy0514-3/qingcheng-tv/releases
 - Gitee：https://gitee.com/qywangluokeji/qingcheng-tv
 - 官网下载页：https://www.qy69.cn/qingcheng-tv/
-- 仓库内安装包：`release/qingcheng-tv-v1.2.1.apk`
+- 仓库内安装包：`release/qingcheng-tv-v1.2.2.apk`
 
 要求：Android 6.0（API 23）及以上，推荐 Android 8.0+ 的电视 / 盒子；纯 Java，无 `.so`，armv7 / arm64 / x86 通用。
 
-**安装**：U 盘拷入 APK 用电视文件管理器安装；或电脑 `adb connect 电视IP:5555` 后 `adb install -r 青橙TV-v1.2.1.apk`。已装旧版可直接覆盖安装并保留设置与历史。
+**安装**：U 盘拷入 APK 用电视文件管理器安装；或电脑 `adb connect 电视IP:5555` 后 `adb install -r 青橙TV-v1.2.2.apk`。已装旧版可直接覆盖安装并保留设置与历史。
+
+## v1.2.2 更新
+
+1. **修复央视网（tv.cctv.com）无法自动连播**：视频播完后自动接着播放节目单里的下一条，并自动开始播放下一集。覆盖央视网桌面版常见模板——按日期排列的栏目往期列表（如《焦点访谈》《谁知盘中餐》）、纪录片/剧集选集列表、以及“往期节目”列表。
 
 ## v1.2.1 更新
 
@@ -38,6 +42,7 @@
 
 ## 版本记录
 
+- **v1.2.2**：修复央视网（tv.cctv.com）无法自动连播的问题
 - **v1.2.1**：手机遥控滑动减速减距、网页弹窗与子容器滚动修复、若干细节优化
 - **v1.2.0**：手机遥控布局精简（滑动键移到方向键旁、清空按钮旁置、触控板放大可隐藏）、首页返回不再跳回旧网站、去掉隐藏提示徽章
 - **v1.1.9**：触控板支持弹窗菜单、自带弹窗/下拉改用大屏界面、隐藏提示4秒自动消失、虚拟鼠标默认始终开启
